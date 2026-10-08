@@ -60,7 +60,7 @@ GeoJsonGeometryHandler::addCoord(JsonArray* coord, bool last)
     if (coordLen >= 2) {
         double lon = json_array_get_double_element(coord, 0);
         double lat = json_array_get_double_element(coord, 1);
-        gdouble rlon = M_PI + glm::radians(lon);       // get radians from degree
+        gdouble rlon = psc::con::Num::PI + glm::radians(lon);       // get radians from degree
         gdouble rlat = glm::radians(lat);
         double const cosLat = std::cos(rlat);
         double const sinLat = std::sin(rlat);

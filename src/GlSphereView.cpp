@@ -137,7 +137,7 @@ GlSphereView::calcuateEarthLight()
     //float d = (float)dateUtc.get_day_of_year();   // approximate season
     //std::cout <<  "s: " << s << " t: " << t << std::endl;
     //std::cout <<  "dayOfYear: " << d << " utcHour: " << date.get_hour() << std::endl;
-    float r =  - t * 2.0f * (float)M_PI;
+    float r =  - t * static_cast<float>(psc::con::Num::PImul2);
     // https://en.wikipedia.org/wiki/Position_of_the_Sun
     //m_earth_declination_deg = -23.44f * std::cos((2.0f * M_PI) / 365.0f * (d + t + 9.0f));
 	SunSet sunSet(m_config->getLatitude(), m_config->getLongitude(), offsetUtcH);

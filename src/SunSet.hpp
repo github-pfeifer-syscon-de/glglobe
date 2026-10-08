@@ -30,10 +30,6 @@
 #include <cmath>
 #include <ctime>
 
-#ifndef M_PI
-  #define M_PI 3.14159265358979323846264338327950288
-#endif
-
 /**
  * \class SunSet
  *
@@ -101,8 +97,6 @@ public:
     double calcSunDeclination(double) const;
     double calcTimeJulianCent(double) const;
 private:
-    double degToRad(double) const;
-    double radToDeg(double) const;
     double calcMeanObliquityOfEcliptic(double) const;
     double calcGeomMeanLongSun(double) const;
     double calcObliquityCorrection(double) const;

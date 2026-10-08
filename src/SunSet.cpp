@@ -23,6 +23,9 @@
  * You should have received a copy of the GNU General Public License
  * along with Foobar.  If not, see <http://www.gnu.org/licenses/>.
  */
+
+#include <GenericGlmCompat.hpp>
+
 #include "SunSet.hpp"
 
 /**
@@ -124,15 +127,6 @@ void SunSet::setPosition(double lat, double lon, double tz)
         m_tzOffset = 0.0;
 }
 
-double SunSet::degToRad(double angleDeg) const
-{
-    return (M_PI * angleDeg / 180.0);
-}
-
-double SunSet::radToDeg(double angleRad) const
-{
-    return (180.0 * angleRad / M_PI);
-}
 
 double SunSet::calcMeanObliquityOfEcliptic(double t) const
 {
@@ -156,7 +150,7 @@ double SunSet::calcObliquityCorrection(double t) const
 {
     double e0 = calcMeanObliquityOfEcliptic(t);
     double omega = 125.04 - 1934.136 * t;
-    double e = e0 + 0.00256 * cos(degToRad(omega));
+    double e = e0 + 0.00256 * cos(psc::con::Conv::degToRad(omega));
 
     return e;               // in degrees
 }
@@ -179,17 +173,17 @@ double SunSet::calcEquationOfTime(double t) const
     double l0 = calcGeomMeanLongSun(t);
     double e = calcEccentricityEarthOrbit(t);
     double m = calcGeomMeanAnomalySun(t);
-    double y = tan(degToRad(epsilon)/2.0);
+    double y = tan(psc::con::Conv::degToRad(epsilon)/2.0);
 
     y *= y;
 
-    double sin2l0 = sin(2.0 * degToRad(l0));
-    double sinm   = sin(degToRad(m));
-    double cos2l0 = cos(2.0 * degToRad(l0));
-    double sin4l0 = sin(4.0 * degToRad(l0));
-    double sin2m  = sin(2.0 * degToRad(m));
+    double sin2l0 = sin(2.0 * psc::con::Conv::degToRad(l0));
+    double sinm   = sin(psc::con::Conv::degToRad(m));
+    double cos2l0 = cos(2.0 * psc::con::Conv::degToRad(l0));
+    double sin4l0 = sin(4.0 * psc::con::Conv::degToRad(l0));
+    double sin2m  = sin(2.0 * psc::con::Conv::degToRad(m));
     double Etime = y * sin2l0 - 2.0 * e * sinm + 4.0 * e * y * sinm * cos2l0 - 0.5 * y * y * sin4l0 - 1.25 * e * e * sin2m;
-    return radToDeg(Etime)*4.0;	// in minutes of time
+    return psc::con::Conv::radToDeg(Etime)*4.0;	// in minutes of time
 }
 
 double SunSet::calcTimeJulianCent(double jd) const
@@ -212,7 +206,7 @@ double SunSet::calcSunApparentLong(double t) const
     double o = calcSunTrueLong(t);
 
     double  omega = 125.04 - 1934.136 * t;
-    double  lambda = o - 0.00569 - 0.00478 * sin(degToRad(omega));
+    double  lambda = o - 0.00569 - 0.00478 * sin(psc::con::Conv::degToRad(omega));
     return lambda;          // in degrees
 }
 
@@ -228,25 +222,25 @@ double SunSet::calcSunDeclination(double t) const
     double e = calcObliquityCorrection(t);
     double lambda = calcSunApparentLong(t);
 
-    double sint = sin(degToRad(e)) * sin(degToRad(lambda));
-    double theta = radToDeg(asin(sint));
+    double sint = sin(psc::con::Conv::degToRad(e)) * sin(psc::con::Conv::degToRad(lambda));
+    double theta = psc::con::Conv::radToDeg(asin(sint));
     return theta;           // in degrees
 }
 
 double SunSet::calcHourAngleSunrise(double lat, double solarDec, double offset) const
 {
-    double latRad = degToRad(lat);
-    double sdRad  = degToRad(solarDec);
-    double HA = (acos(cos(degToRad(offset))/(cos(latRad)*cos(sdRad))-tan(latRad) * tan(sdRad)));
+    double latRad = psc::con::Conv::degToRad(lat);
+    double sdRad  = psc::con::Conv::degToRad(solarDec);
+    double HA = (acos(cos(psc::con::Conv::degToRad(offset))/(cos(latRad)*cos(sdRad))-tan(latRad) * tan(sdRad)));
 
     return HA;              // in radians
 }
 
 double SunSet::calcHourAngleSunset(double lat, double solarDec, double offset) const
 {
-    double latRad = degToRad(lat);
-    double sdRad  = degToRad(solarDec);
-    double HA = (acos(cos(degToRad(offset))/(cos(latRad)*cos(sdRad))-tan(latRad) * tan(sdRad)));
+    double latRad = psc::con::Conv::degToRad(lat);
+    double sdRad  = psc::con::Conv::degToRad(solarDec);
+    double HA = (acos(cos(psc::con::Conv::degToRad(offset))/(cos(latRad)*cos(sdRad))-tan(latRad) * tan(sdRad)));
 
     return -HA;              // in radians
 }
@@ -282,7 +276,7 @@ double SunSet::calcJDFromJulianCent(double t) const
 double SunSet::calcSunEqOfCenter(double t) const
 {
     double m = calcGeomMeanAnomalySun(t);
-    double mrad = degToRad(m);
+    double mrad = psc::con::Conv::degToRad(m);
     double sinm = sin(mrad);
     double sin2m = sin(mrad+mrad);
     double sin3m = sin(mrad+mrad+mrad);
@@ -311,7 +305,7 @@ double SunSet::calcAbsSunrise(double offset) const
     double  eqTime = calcEquationOfTime(t);
     double  solarDec = calcSunDeclination(t);
     double  hourAngle = calcHourAngleSunrise(m_latitude, solarDec, offset);
-    double  delta = m_longitude + radToDeg(hourAngle);
+    double  delta = m_longitude + psc::con::Conv::radToDeg(hourAngle);
     double  timeDiff = 4 * delta;	// in minutes of time
     double  timeUTC = 720 - timeDiff - eqTime;	// in minutes
     double  newt = calcTimeJulianCent(calcJDFromJulianCent(t) + timeUTC/1440.0);
@@ -320,7 +314,7 @@ double SunSet::calcAbsSunrise(double offset) const
     solarDec = calcSunDeclination(newt);
 
     hourAngle = calcHourAngleSunrise(m_latitude, solarDec, offset);
-    delta = m_longitude + radToDeg(hourAngle);
+    delta = m_longitude + psc::con::Conv::radToDeg(hourAngle);
     timeDiff = 4 * delta;
     timeUTC = 720 - timeDiff - eqTime; // in minutes
     return timeUTC;	// return time in minutes from midnight
@@ -346,7 +340,7 @@ double SunSet::calcAbsSunset(double offset) const
     double  eqTime = calcEquationOfTime(t);
     double  solarDec = calcSunDeclination(t);
     double  hourAngle = calcHourAngleSunset(m_latitude, solarDec, offset);
-    double  delta = m_longitude + radToDeg(hourAngle);
+    double  delta = m_longitude + psc::con::Conv::radToDeg(hourAngle);
     double  timeDiff = 4 * delta;	// in minutes of time
     double  timeUTC = 720 - timeDiff - eqTime;	// in minutes
     double  newt = calcTimeJulianCent(calcJDFromJulianCent(t) + timeUTC/1440.0);
@@ -355,7 +349,7 @@ double SunSet::calcAbsSunset(double offset) const
     solarDec = calcSunDeclination(newt);
 
     hourAngle = calcHourAngleSunset(m_latitude, solarDec, offset);
-    delta = m_longitude + radToDeg(hourAngle);
+    delta = m_longitude + psc::con::Conv::radToDeg(hourAngle);
     timeDiff = 4 * delta;
     timeUTC = 720 - timeDiff - eqTime; // in minutes
 
