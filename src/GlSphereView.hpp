@@ -34,6 +34,7 @@
 #include <Scene.hpp>
 #include <WeatherConfigGrid.hpp>
 #include <MarkContext.hpp>
+#include <GeoEvents.hpp>
 
 #include "SphereContext.hpp"
 #include "TimezoneInfo.hpp"
@@ -45,11 +46,13 @@
 class ConfigDialog;
 class SphereGlArea;
 class GlGlobeWindow;
+class GeoFeatureGeom;
 
 class GlSphereView
 : public Scene
 , public WeatherConsumer
 , public BaseConfigListener
+, public psc::geo::GeoEventListener
 {
 public:
     GlSphereView(const std::shared_ptr<Config>& config, Glib::StdStringView exec, GlGlobeWindow* glGlobeWindow);
@@ -96,11 +99,14 @@ public:
     void showMessage(const std::string& msg, Gtk::MessageType msgType = Gtk::MessageType::MESSAGE_INFO);
     // as we have no Gis, so limit the complexity of usable files
     static constexpr goffset GEO_FILE_SIZE_LIMIT{200*1024};
+    static constexpr auto EARTH_RADIUS{30.0f};
     std::string findFile(const std::string& name);
     void closeConfigDlg() override;
     void save_config() override;
-    void on_action_preferences() override;    // reopen config
-
+    void on_action_preferences() override;  // reopen config
+    void notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats) override;
+    void notifyGeoError(psc::geo::EventType eventType, const std::string& error) override;
+    bool setGeoEvents(const Glib::ustring& service, int updateSeconds);
 protected:
     Gdk::EventMask getAddEventMask() override;
     double julianDate();
@@ -109,6 +115,7 @@ protected:
     void calcuateMoonLight();
     gboolean init_moon_shaders(Glib::Error &error);
     gboolean init_earth_shaders(Glib::Error &error);
+    void updateGeoFeatGeom();
 private:
     std::shared_ptr<Config> m_config;
     Glib::StdStringView m_exec;
@@ -140,7 +147,6 @@ private:
     std::shared_ptr<Weather> m_weather;
     Glib::RefPtr<Gdk::Pixbuf> m_weather_pix;
     psc::gl::aptrGeom2 geoJsonGeom;
-    static constexpr float EARTH_RADIUS{30.0f};
     MoonContext *m_moonContext;
     psc::gl::aptrGeom2 m_moon;
     psc::gl::aptrTex2 m_moonTex;
@@ -154,6 +160,9 @@ private:
 
     std::shared_ptr<psc::log::Log> m_log;
     GlGlobeWindow* m_glGlobeWindow;
+    psc::geo::PtrGeoEventsConfig m_eventsConfig;
+    std::vector<psc::geo::PtrFeature> m_geoFeatures;
+    std::vector<psc::mem::active_ptr<GeoFeatureGeom>> m_geoFeatureGeoms;
 };
 
 struct RESOURCE {

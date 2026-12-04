@@ -238,6 +238,36 @@ Config::getGeoJsonFile()
     return geoJsonFile;
 }
 
+void
+Config::setGeoEventsService(const Glib::ustring& geoEvents)
+{
+    m_config->set_string(GRP_MAIN, GEO_EVENTS_SERVICE, geoEvents);
+}
+
+Glib::ustring
+Config::getGeoEventsService()
+{
+    Glib::ustring geoEvents;
+    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_SERVICE)) {
+        geoEvents = m_config->get_string(GRP_MAIN, GEO_EVENTS_SERVICE);
+    }
+    return geoEvents;
+}
+
+void
+Config::setGeoEventsIntervalSeconds(int seconds)
+{
+    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_INTERVAL, seconds);
+}
+
+int
+Config::getGeoEventsIntervalSeconds()
+{
+    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_INTERVAL)) {
+        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_INTERVAL);
+    }
+    return 300;
+}
 
 Glib::ustring
 Config::getTimerValue()

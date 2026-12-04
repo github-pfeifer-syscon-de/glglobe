@@ -37,6 +37,7 @@
 #include <Log.hpp>
 #include <StringUtils.hpp>
 
+#include "GlSphereView.hpp"
 #include "TimezoneInfo.hpp"
 
 // if your system and glibc++ disagree on tzdata-format this might help
@@ -188,27 +189,38 @@ Tz::isValid()
     return valid;
 }
 
+double
+Tz::lon2Sphere(double lon)
+{
+    return std::fmod(lon + 180.0, 360.0);     // sphere aligns with texture which is at 180° so here we wrap also
+}
+
+Position
+Tz::geo2Vect(double dLon, double lat)
+{
+    Position v;
+    auto lon = lon2Sphere(dLon);
+    auto rlon = glm::radians(lon);
+    auto rlat = glm::radians(lat);
+
+    auto const cosLat = std::cos(rlat);
+    auto const sinLat = std::sin(rlat);
+    auto const cosLon = std::cos(rlon);
+    auto const sinLon = std::sin(rlon);
+
+    v.x = static_cast<float>(cosLat * sinLon);
+    v.y = static_cast<float>(sinLat);
+    v.z = static_cast<float>(cosLat * cosLon);
+    return v;
+}
+
 void Tz::createGeometry(MarkContext *markContext, TextContext *m_textContext, const psc::gl::ptrFont2& font)
 {
     Color red(1.0f, 0.0f, 0.0f);
-    float lon = 180.0f + getLongitude();     // sphere aligns with texture which is at 180° so here we wrap again
-    float lat = getLatitude();
-    float rlon = glm::radians(lon);
-    float rlat = glm::radians(lat);
+    auto v = geo2Vect(getLongitude(), getLatitude());
 
-    float const cosLat = std::cos(rlat);
-    float const sinLat = std::sin(rlat);
-    float const cosLon = std::cos(rlon);
-    float const sinLon = std::sin(rlon);
-
-    float const x = cosLat * sinLon;
-    float const y = sinLat;
-    float const z = cosLat * cosLon;
-
-    Position v(x, y, z);
-
-    Position s(v * 30.01f);
-    Position e(v * 33.0f);
+    Position s(v * (GlSphereView::EARTH_RADIUS + 0.01f));
+    Position e(v * (GlSphereView::EARTH_RADIUS + 3.0f));
 
     line = psc::mem::make_active<psc::gl::Geom2>(GL_LINES, markContext);
     markContext->addGeometry(line);
@@ -222,7 +234,7 @@ void Tz::createGeometry(MarkContext *markContext, TextContext *m_textContext, co
         ltext->setPosition(e);
         ltext->setScale(0.030f);
         ltext->setVisible(false);
-        Rotational rot(lon, 0.0f, 0.0f);
+        Rotational rot(static_cast<float>(lon2Sphere(lon)), 0.0f, 0.0f);
         ltext->setRotation(rot);
         updateTime();
         m_textContext->addGeometry(ctext);

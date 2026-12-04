@@ -57,6 +57,10 @@ public:
     void setTimeFormat(const std::string& tmFormat);
     void setGeoJsonFile(const Glib::ustring& geoJsonFile);
     Glib::ustring getGeoJsonFile();
+    void setGeoEventsService(const Glib::ustring& geoEvents);
+    Glib::ustring getGeoEventsService();
+    void setGeoEventsIntervalSeconds(int seconds);
+    int getGeoEventsIntervalSeconds();
     Glib::ustring getTimerValue();
     void setTimerValue(const Glib::ustring& timer);
     Glib::ustring getTimeValue();
@@ -80,6 +84,8 @@ protected:
     static constexpr auto TIME_FORMAT{"timeFormat"};
     static constexpr auto GRP_WIN{"win"};
     static constexpr auto GEO_JSON_FILE{"geoJsonFile"};
+    static constexpr auto GEO_EVENTS_SERVICE{"geoEventsService"};
+    static constexpr auto GEO_EVENTS_INTERVAL{"geoEventsInterval"};
     static constexpr auto GRP_TIME{"time"};
     static constexpr auto TIMER_VALUE{"timerValue"};
     static constexpr auto TIME_VALUE{"timeValue"};

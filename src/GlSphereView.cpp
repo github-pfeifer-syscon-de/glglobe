@@ -22,6 +22,7 @@
 #include <iomanip>
 #include <fstream>
 #include <gtkmm.h>
+#include <set>
 #include <GenericGlmCompat.hpp>
 #include <list>
 #include <stdlib.h>
@@ -46,6 +47,8 @@
 #include "GeoJsonGeometryHandler.hpp"
 #include "Moon.hpp"
 #include "GlGlobeWindow.hpp"
+#include "TimezoneInfo.hpp"
+#include "GeoFeatureGeom.hpp"
 
 GlSphereView::GlSphereView(
       const std::shared_ptr<Config>& config
@@ -168,10 +171,62 @@ GlSphereView::view_update()
         auto productId = m_config->getWeatherProductId();
         m_weather->check_product(productId);
     }
+    if (m_eventsConfig) {
+        if (m_eventsConfig->isUpdate()) {
+            m_eventsConfig->getEvents();
+        }
+    }
     updateTimer();
 
     m_naviGlArea->queue_draw();
     return false;   // as we somewhat between the functions (want to stop timer, and run it once) we deny the repetition here
+}
+
+void
+GlSphereView::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats)
+{
+    //std::cout << "GlSphereView::notifyGeoEvents " << feats.size() << std::endl;
+    m_geoFeatures = feats;
+    m_naviGlArea->queue_draw();
+}
+
+void
+GlSphereView::notifyGeoError(psc::geo::EventType eventType, const std::string& error)
+{
+    std::cout << "GlSphereView::notifyGeoError " << error << std::endl;
+    m_log->log(psc::log::Level::Error, [&] {
+        return psc::fmt::format("request notifyGeoError {} error {}", static_cast<int>(eventType), error);
+    });
+}
+
+bool
+GlSphereView::setGeoEvents(const Glib::ustring& service, int updateSeconds)
+{
+    if (service.empty()) {
+        m_eventsConfig.reset();
+        m_geoFeatures.clear();      // display no features
+    }
+    else if (!m_eventsConfig || m_eventsConfig->getName() != service) {
+        if (m_eventsConfig) {
+            m_eventsConfig->removeListener(this);
+            m_eventsConfig.reset();
+        }
+        auto servs = psc::geo::GeoEventsConfig::getServices();
+        for (auto& serv : servs) {
+            if (serv->getName() == service) {
+                m_eventsConfig = serv;
+                m_eventsConfig->addListener(this);
+                m_eventsConfig->getEvents();    // for the changed display request an update
+                break;
+            }
+
+        }
+    }
+    if (m_eventsConfig) {
+        m_eventsConfig->setUpdateInterval(std::chrono::seconds{updateSeconds});
+    }
+    m_naviGlArea->queue_draw();
+    return true;
 }
 
 gboolean
@@ -312,6 +367,7 @@ GlSphereView::init(Gtk::GLArea *glArea)
     m_timezoneInfo->createGeometry(m_markContext, m_textContext, m_font);
 
     setGeoJsonFile(m_config->getGeoJsonFile());
+    setGeoEvents(m_config->getGeoEventsService(), m_config->getGeoEventsIntervalSeconds());
     m_fixView = m_naviGlArea->getView();
     Rotational rot = get_rotation();
     m_naviGlArea->setRotation(rot);
@@ -343,6 +399,7 @@ GlSphereView::unrealize()
     }
     m_text.resetAll();
     m_earth.resetAll();
+    m_eventsConfig.reset();
     if (m_earthContext != nullptr) {
         delete m_earthContext;
     }
@@ -503,6 +560,68 @@ showVec(glm::vec3 &proj, const char* info)
 #pragma GCC diagnostic pop
 
 void
+GlSphereView::updateGeoFeatGeom()
+{
+    std::set<Glib::ustring> insertCodes;
+    if (m_eventsConfig) {   // collect all id's (keys) as a set
+        for (auto& geoFeat : m_geoFeatures) {
+            auto props = geoFeat->getProperties();
+            auto code = m_eventsConfig->getId(props);
+            insertCodes.insert(code);
+        }
+    }
+    // check existing geometries, remove outdated, remove existing from set
+    for (auto iter = m_geoFeatureGeoms.begin();  iter != m_geoFeatureGeoms.end();  ) {
+        auto featGeom = *iter;
+        if (auto lFeatGeom = featGeom.lease()) {
+            auto featName = lFeatGeom->getName();
+            auto iterCode = insertCodes.find(featName);
+            if (iterCode == insertCodes.end()) {
+                //std::cout << "remove geo feat " << featName << std::endl;
+                auto text = lFeatGeom->getText();
+                text.resetAll();
+                featGeom.resetAll();
+                iter = m_geoFeatureGeoms.erase(iter);
+            }
+            else {
+                insertCodes.erase(iterCode);    // remove matching entry
+                ++iter;
+            }
+        }
+        else {
+            auto remGeom = featGeom;
+            iter = m_geoFeatureGeoms.erase(iter);
+            remGeom.resetAll();
+        }
+    }
+    if (m_eventsConfig) {   // the set contains all id's we need to add
+        for (auto& geoFeat : m_geoFeatures) {
+            auto props = geoFeat->getProperties();
+            auto code = m_eventsConfig->getId(props);
+            auto iterCode = insertCodes.find(code);
+            if (iterCode != insertCodes.end()) {    // these we need to add
+                //std::cout << "Adding geo feat " << code << std::endl;
+                auto geom = geoFeat->getGeometry();
+                auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
+                if (pnt) {
+                    auto addingGeom{GeoFeatureGeom::create(m_markContext, geoFeat)};
+                    if (auto lAddingGeom = addingGeom.lease()) {
+                        lAddingGeom->setName(code);
+                        lAddingGeom->create_vao();
+                        lAddingGeom->createText(m_textContext, m_font, code, geoFeat);
+                    }
+                    m_markContext->addGeometry(addingGeom);
+                    m_geoFeatureGeoms.push_back(addingGeom);
+                }
+                else {
+                    std::cout << "Expecting point for geo event " << code << std::endl;
+                }
+            }
+        }
+    }
+}
+
+void
 GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
 {
     glCullFace(GL_BACK);
@@ -571,6 +690,7 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
         //m_timezoneInfo->updateRot(rinv);
         Matrix projViewSphere = earthProjView * learth->getTransform();
         m_markContext->use();
+        updateGeoFeatGeom();
         glLineWidth(1.0f);      // 2.0f has deprecated issues win/intel ogl
         // pointSize set in shader and enabled by glEnable(GL_PROGRAM_POINT_SIZE);
         m_markContext->display(projViewSphere);

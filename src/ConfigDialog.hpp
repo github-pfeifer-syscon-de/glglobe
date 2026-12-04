@@ -75,7 +75,22 @@ protected:
     void geojsonfile_changed();
     void clearGeoFile();
 private:
-    Gtk::FileChooserButton* m_geoJsonButton{nullptr};
+    Gtk::FileChooserButton* m_geoJsonButton{};
+
+};
+
+class ConfigGeoEventGrid
+: public BaseConfigGrid
+{
+public:
+    ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView);
+    virtual ~ConfigGeoEventGrid() = default;
+protected:
+    GlSphereView* getSphereView();
+    void geoevent_changed();
+private:
+    Gtk::ComboBoxText* m_comboGeoEvents{};
+    Gtk::SpinButton* m_spinGeoEventsInterval{};
 
 };
 
@@ -87,11 +102,12 @@ public:
     virtual ~ConfigDialog() = default;
     static ConfigDialog* create(GlSphereView* sphereView);
 private:
-    ConfigCoordGrid* m_configCoordGrid{nullptr};
-    ConfigTextureGrid* m_configTextureGrid{nullptr};
-    ConfigLigthingGrid* m_configLigthingGrid{nullptr};
-    ConfigWeatherGrid* m_configWeatherGrid{nullptr};
-    ConfigGeoJsonGrid* m_configGeoJsonGrid{nullptr};
+    ConfigCoordGrid* m_configCoordGrid{};
+    ConfigTextureGrid* m_configTextureGrid{};
+    ConfigLigthingGrid* m_configLigthingGrid{};
+    ConfigWeatherGrid* m_configWeatherGrid{};
+    ConfigGeoJsonGrid* m_configGeoJsonGrid{};
+    ConfigGeoEventGrid* m_configGeoEventGrid{};
 
 };
 

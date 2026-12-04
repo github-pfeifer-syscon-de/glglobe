@@ -69,6 +69,8 @@ public:
     void setVisible(bool visible);
     void setDotVisible(bool visible);
     float dms2Decimal(const std::string &dms, guint ndeg);
+    static Position geo2Vect(double lon, double lat);
+    static double lon2Sphere(double lon);
 private:
     std::string country;
     float lat;

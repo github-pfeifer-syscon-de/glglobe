@@ -19,11 +19,12 @@
 #include <iostream>
 #include <psc_i18n.hpp>
 #include <format>
+#include <GeoEvents.hpp>
+#include <Weather.hpp>
 
 #include "ConfigDialog.hpp"
 #include "GlSphereView.hpp"
 #include "Config.hpp"
-#include "Weather.hpp"
 
 ConfigCoordGrid::ConfigCoordGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView)
 : BaseConfigGrid(cobject, refBuilder, sphereView)
@@ -234,12 +235,12 @@ ConfigGeoJsonGrid::ConfigGeoJsonGrid(BaseObjectType* cobject, const Glib::RefPtr
 {
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
     refBuilder->get_widget("geoFileButton", m_geoJsonButton);
-    if (m_geoJsonButton) {
+    if (m_geoJsonButton != nullptr) {
         m_geoJsonButton->set_filename(config->getGeoJsonFile());
         m_geoJsonButton->signal_file_set()
                 .connect(sigc::mem_fun(*this, &ConfigGeoJsonGrid::geojsonfile_changed));
     }
-    Gtk::Button* geoClearFile{nullptr};
+    Gtk::Button* geoClearFile{};
     refBuilder->get_widget("geoClearFile", geoClearFile);
     if (geoClearFile) {
         geoClearFile->signal_clicked()
@@ -276,6 +277,48 @@ ConfigGeoJsonGrid::clearGeoFile()
     getSphereView()->setGeoJsonFile("");
 }
 
+ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView)
+: BaseConfigGrid(cobject, refBuilder, sphereView)
+{
+    auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
+    refBuilder->get_widget("comboGeoEvents", m_comboGeoEvents);
+    if (m_comboGeoEvents != nullptr) {
+        auto selGeoEvent = config->getGeoEventsService();
+        m_comboGeoEvents->append("", "");
+        auto servs = psc::geo::GeoEventsConfig::getServices();
+        for (auto& serv : servs) {
+            m_comboGeoEvents->append(serv->getName(), serv->getName());
+        }
+        m_comboGeoEvents->set_active_id(selGeoEvent);
+        m_comboGeoEvents->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
+    }
+    refBuilder->get_widget("spinGeoEventsInterval", m_spinGeoEventsInterval);
+    if (m_spinGeoEventsInterval != nullptr) {
+        m_spinGeoEventsInterval->set_value(config->getGeoEventsIntervalSeconds() / 60); // display minutes
+        m_spinGeoEventsInterval->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
+    }
+}
+
+GlSphereView*
+ConfigGeoEventGrid::getSphereView()
+{
+    return dynamic_cast<GlSphereView*>(m_sphereView);
+}
+
+void
+ConfigGeoEventGrid::geoevent_changed()
+{
+    auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
+    int intervalMinutes = m_spinGeoEventsInterval->get_value_as_int();
+    auto service = m_comboGeoEvents->get_active_id();
+    bool success = getSphereView()->setGeoEvents(service, intervalMinutes * 60);    // set seconds
+    if (!success) {
+        service = "";
+    }
+    m_comboGeoEvents->set_active_id(service);
+    config->setGeoEventsService(service);
+}
+
 
 ConfigDialog::ConfigDialog(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView)
 : Gtk::Dialog(cobject)
@@ -285,6 +328,7 @@ ConfigDialog::ConfigDialog(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Buil
     refBuilder->get_widget_derived("configLigthingGrid", m_configLigthingGrid, sphereView);
     refBuilder->get_widget_derived("configWeatherGrid", m_configWeatherGrid, sphereView);
     refBuilder->get_widget_derived("configGeoJsonGrid", m_configGeoJsonGrid, sphereView);
+    refBuilder->get_widget_derived("configGeoEventGrid", m_configGeoEventGrid, sphereView);
 }
 
 

@@ -29,7 +29,9 @@
 class GlSphereView;
 class ConfigDialog;
 
-class GlGlobeWindow : public Gtk::ApplicationWindow {
+class GlGlobeWindow
+: public Gtk::ApplicationWindow
+{
 public:
     GlGlobeWindow(Glib::StdStringView exec);
     virtual ~GlGlobeWindow() = default;
@@ -42,7 +44,6 @@ public:
     void save_config();
     void showMessage(const Glib::ustring& msg, Gtk::MessageType msgType = Gtk::MessageType::MESSAGE_INFO);
     void closeConfigDlg();
-
 private:
     GlSphereView* m_sphereView;
     std::shared_ptr<Config> m_config;
