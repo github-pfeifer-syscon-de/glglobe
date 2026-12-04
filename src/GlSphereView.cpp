@@ -181,11 +181,10 @@ GlSphereView::view_update()
 }
 
 void
-GlSphereView::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats)
+GlSphereView::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& features)
 {
     //std::cout << "GlSphereView::notifyGeoEvents " << feats.size() << std::endl;
-    m_geoFeatures = feats;
-    m_naviGlArea->queue_draw();
+    updateGeoFeatGeom(features);
 }
 
 void
@@ -195,6 +194,8 @@ GlSphereView::notifyGeoError(psc::geo::EventType eventType, const std::string& e
     m_log->log(psc::log::Level::Error, [&] {
         return psc::fmt::format("request notifyGeoError {} error {}", static_cast<int>(eventType), error);
     });
+    std::vector<psc::geo::PtrFeature> features;
+    updateGeoFeatGeom(features);    // remove display as we encountered an error
 }
 
 bool
@@ -202,7 +203,8 @@ GlSphereView::setGeoEvents(const Glib::ustring& service, int updateSeconds)
 {
     if (service.empty()) {
         m_eventsConfig.reset();
-        m_geoFeatures.clear();      // display no features
+        std::vector<psc::geo::PtrFeature> features;
+        updateGeoFeatGeom(features);
     }
     else if (!m_eventsConfig || m_eventsConfig->getName() != service) {
         if (m_eventsConfig) {
@@ -223,7 +225,6 @@ GlSphereView::setGeoEvents(const Glib::ustring& service, int updateSeconds)
     if (m_eventsConfig) {
         m_eventsConfig->setUpdateInterval(std::chrono::seconds{updateSeconds});
     }
-    m_naviGlArea->queue_draw();
     return true;
 }
 
@@ -559,11 +560,12 @@ showVec(glm::vec3 &proj, const char* info)
 #pragma GCC diagnostic pop
 
 void
-GlSphereView::updateGeoFeatGeom()
+GlSphereView::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures)
 {
+    m_naviGlArea->make_current();
     std::set<Glib::ustring> insertCodes;
     if (m_eventsConfig) {   // collect all id's (keys) as a set
-        for (auto& geoFeat : m_geoFeatures) {
+        for (auto& geoFeat : geoFeatures) {
             auto props = geoFeat->getProperties();
             auto code = m_eventsConfig->getId(props);
             insertCodes.insert(code);
@@ -594,7 +596,7 @@ GlSphereView::updateGeoFeatGeom()
         }
     }
     if (m_eventsConfig) {   // the set contains all id's we need to add
-        for (auto& geoFeat : m_geoFeatures) {
+        for (auto& geoFeat : geoFeatures) {
             auto props = geoFeat->getProperties();
             auto code = m_eventsConfig->getId(props);
             auto iterCode = insertCodes.find(code);
@@ -618,6 +620,7 @@ GlSphereView::updateGeoFeatGeom()
             }
         }
     }
+    m_naviGlArea->queue_draw();
 }
 
 void
@@ -689,7 +692,6 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
         //m_timezoneInfo->updateRot(rinv);
         Matrix projViewSphere = earthProjView * learth->getTransform();
         m_markContext->use();
-        updateGeoFeatGeom();
         glLineWidth(1.0f);      // 2.0f has deprecated issues win/intel ogl
         // pointSize set in shader and enabled by glEnable(GL_PROGRAM_POINT_SIZE);
         m_markContext->display(projViewSphere);
@@ -972,7 +974,7 @@ GlSphereView::setGeoJsonFile(const Glib::ustring& file)
 {
     bool ret = false;
     if (!file.empty()) {
-        Glib::RefPtr<Gio::File> f = Gio::File::create_for_path(file);
+        auto f = Gio::File::create_for_path(file);
         if (!f->query_exists()) {
             auto msg = psc::fmt::vformat(
                 _("The requested file {} does not exist.")
@@ -980,8 +982,8 @@ GlSphereView::setGeoJsonFile(const Glib::ustring& file)
             showMessage(msg);
         }
         else {
-            Glib::RefPtr<Gio::Cancellable> cancel = Gio::Cancellable::create();
-            Glib::RefPtr<Gio::FileInfo> attr = f->query_info(cancel, "standard::*");
+            auto cancel = Gio::Cancellable::create();
+            auto attr = f->query_info(cancel, "standard::*");
             if (attr->get_size() > GEO_FILE_SIZE_LIMIT) {
                 auto size = attr->get_size();
                 auto msg = psc::fmt::vformat(

@@ -115,7 +115,7 @@ protected:
     void calcuateMoonLight();
     gboolean init_moon_shaders(Glib::Error &error);
     gboolean init_earth_shaders(Glib::Error &error);
-    void updateGeoFeatGeom();
+    void updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures);
 private:
     std::shared_ptr<Config> m_config;
     Glib::StdStringView m_exec;
@@ -162,7 +162,6 @@ private:
     std::shared_ptr<psc::log::Log> m_log;
     GlGlobeWindow* m_glGlobeWindow;
     psc::geo::PtrGeoEventsConfig m_eventsConfig;
-    std::vector<psc::geo::PtrFeature> m_geoFeatures;
     std::vector<psc::mem::active_ptr<GeoFeatureGeom>> m_geoFeatureGeoms;
 };
 
