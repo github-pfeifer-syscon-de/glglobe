@@ -120,8 +120,9 @@ private:
     std::shared_ptr<Config> m_config;
     Glib::StdStringView m_exec;
     Rotational get_rotation();
-    SphereContext *m_earthContext;
-    TextContext *m_textContext;
+    SphereContext *m_earthContext{};
+    TextContext *m_textContext{};         // fixed titme display
+    TextContext *m_earthTextContext{};    //  text moving with earth (avoid duplicat display)
     SphereGlArea *m_naviGlArea;
     Matrix m_fixView;
     psc::gl::aptrGeom2 m_earth;

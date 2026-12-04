@@ -57,8 +57,6 @@ GlSphereView::GlSphereView(
 : Scene()
 , m_config{config}
 , m_exec{exec}
-, m_earthContext{nullptr}
-, m_textContext{nullptr}
 , m_fixView{1.0f}
 , m_light()
 , m_earth_declination_deg{0.0}
@@ -273,6 +271,10 @@ GlSphereView::init_earth_shaders(Glib::Error &error)
             ret = m_textContext->createProgram(error);
         }
         if (ret) {
+            m_earthTextContext = new TextContext(GL_TRIANGLES);
+            ret = m_earthTextContext->createProgram(error);
+        }
+        if (ret) {
             // use this for stdGL+ES
             glEnable(GL_PROGRAM_POINT_SIZE);
             m_markContext = new MarkContext();
@@ -364,7 +366,7 @@ GlSphereView::init(Gtk::GLArea *glArea)
         ltext->setPosition(pt);
     }
     m_timezoneInfo = std::make_shared<TimezoneInfo>(m_config);
-    m_timezoneInfo->createGeometry(m_markContext, m_textContext, m_font);
+    m_timezoneInfo->createGeometry(m_markContext, m_earthTextContext, m_font);
 
     setGeoJsonFile(m_config->getGeoJsonFile());
     setGeoEvents(m_config->getGeoEventsService(), m_config->getGeoEventsIntervalSeconds());
@@ -400,12 +402,9 @@ GlSphereView::unrealize()
     m_text.resetAll();
     m_earth.resetAll();
     m_eventsConfig.reset();
-    if (m_earthContext != nullptr) {
-        delete m_earthContext;
-    }
-    if (m_textContext != nullptr) {
-        delete m_textContext;
-    }
+    delete m_earthContext;
+    delete m_textContext;
+    delete m_earthTextContext;
     m_dayTex.resetAll();
     m_nightTex.resetAll();
     m_normalMapTex.resetAll();
@@ -608,7 +607,7 @@ GlSphereView::updateGeoFeatGeom()
                     if (auto lAddingGeom = addingGeom.lease()) {
                         lAddingGeom->setName(code);
                         lAddingGeom->create_vao();
-                        lAddingGeom->createText(m_textContext, m_font, code, geoFeat);
+                        lAddingGeom->createText(m_earthTextContext, m_font, code, geoFeat);
                     }
                     m_markContext->addGeometry(addingGeom);
                     m_geoFeatureGeoms.push_back(addingGeom);
@@ -637,6 +636,8 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
         xEarthOffs = (std::abs(EARTH_DIST_CENTER) - viewPos.z);
         xMoonOffs = ((EARTH_DIST_CENTER - EARTH_OFFS) - viewPos.z) * 8.0f;
     }
+    Matrix earthProj = glm::translate(projin, glm::vec3{xEarthOffs, 0.0f, 0.0f});
+    Matrix earthProjView = earthProj * view;
     auto learth = m_earth.lease();
     auto ldayTex = m_dayTex.lease();
     auto lnightTex = m_nightTex.lease();
@@ -649,8 +650,6 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
      && lnormalMapTex
      && lspeculatMapTex) {
         // use a modified transform to display earth with a offset, issue: distorted shape ...
-        Matrix earthProj = glm::translate(projin, glm::vec3{xEarthOffs, 0.0f, 0.0f});
-        Matrix earthProjView = earthProj * view;
         // earth
         m_earthContext->use();
         psc::gl::checkError("useSpherectx");
@@ -696,11 +695,11 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
         m_markContext->display(projViewSphere);
         m_markContext->unuse();
 
-        m_textContext->use();
-        Color cGreen = Color(0.0f, 1.0f, 0.5f);
-        m_textContext->setColor(cGreen);
-        m_textContext->setTexture(0);
-        m_textContext->display(projViewSphere);
+        m_earthTextContext->use();
+        Color cGreen = Color(0.0f, 1.f, 0.5f);
+        m_earthTextContext->setColor(cGreen);
+        m_earthTextContext->display(projViewSphere);
+        m_earthTextContext->unuse();
     }
     else {
         m_log->log(psc::log::Level::Error, [&] {
@@ -708,6 +707,7 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
                     , learth.operator bool(), ldayTex.operator bool(), lnightTex.operator bool(), lnormalMapTex.operator bool(), lspeculatMapTex.operator bool(), lweatherTex.operator bool());
         });
     }
+    m_textContext->use();
     float width = m_naviGlArea->get_width();
     float height = m_naviGlArea->get_height();
     auto ltext = m_text.lease();
@@ -721,8 +721,8 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
         ltext->setText(buffer);        // display as HUD with simple transform
         //ltext->display(m_textContext,  projFix);
         m_textContext->display(projFix);
-        m_textContext->unuse();
     }
+    m_textContext->unuse();
     auto lmoon = m_moon.lease();
     auto lmoonTex = m_moonTex.lease();
     if (lmoon
