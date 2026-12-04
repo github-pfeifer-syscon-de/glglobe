@@ -413,14 +413,10 @@ GlSphereView::unrealize()
     m_weatherTex.resetAll();
     debugGeom.resetAll();
     m_timezoneInfo.reset();
-    if (m_markContext) {
-        delete m_markContext;
-    }
+    delete m_markContext;
     geoJsonGeom.resetAll();
     m_moon.resetAll();
-    if (m_moonContext != nullptr) {
-        delete m_moonContext;
-    }
+    delete m_moonContext;
     m_moonTex.resetAll();
 }
 
@@ -1015,6 +1011,9 @@ GlSphereView::setGeoJsonFile(const Glib::ustring& file)
                 }
             }
         }
+    }
+    else {
+        geoJsonGeom.resetAll();
     }
     m_naviGlArea->queue_draw();
     return ret;

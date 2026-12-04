@@ -21,6 +21,7 @@
 #include <cmath>
 
 #include "GeoJsonGeometryHandler.hpp"
+#include "TimezoneInfo.hpp"
 
 GeoJsonGeometryHandler::GeoJsonGeometryHandler(const psc::gl::aptrGeom2& geometry, const Color& color, double geomRadius)
 : GeoJsonHandler()
@@ -60,16 +61,8 @@ GeoJsonGeometryHandler::addCoord(JsonArray* coord, bool last)
     if (coordLen >= 2) {
         double lon = json_array_get_double_element(coord, 0);
         double lat = json_array_get_double_element(coord, 1);
-        gdouble rlon = psc::con::Num::PI + glm::radians(lon);       // get radians from degree
-        gdouble rlat = glm::radians(lat);
-        double const cosLat = std::cos(rlat);
-        double const sinLat = std::sin(rlat);
-        double const cosLon = std::cos(rlon);
-        double const sinLon = std::sin(rlon);
-        Position pnt;
-        pnt.x = (cosLat * sinLon) * m_geomRadius;    // match definition of texture at -180° from greenwich and wrap (date border)
-        pnt.y = sinLat * m_geomRadius;
-        pnt.z = (cosLat * cosLon)* m_geomRadius;
+        auto pnt = Tz::geo2Vect(lon, lat);
+        pnt *= m_geomRadius;
         if (auto lgeo = m_geometry.lease()) {
             lgeo->addPoint(&pnt, &m_color, nullptr, nullptr, nullptr, nullptr);
             if (!m_first) {   // start with each poly
