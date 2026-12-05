@@ -813,6 +813,7 @@ GlSphereView::on_click_select(GdkEventButton* event, float mx, float my)
                 auto info  = m_eventsConfig->getInfo(features->getProperties());
                 showMessage(info);
             }
+            return psc::gl::aptrGeom2();    // pass no selection
         }
     }
     return selected;
