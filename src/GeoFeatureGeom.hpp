@@ -20,6 +20,7 @@
 #include <Geom2.hpp>
 #include <GeoJson2.hpp>
 #include <active_ptr.hpp>
+#include <GeoEvents.hpp>
 
 class MarkContext;
 class TextContext;
@@ -29,22 +30,25 @@ class TextContext;
 class GeoFeatureGeom
 : public psc::gl::Geom2 {
 public:
-    GeoFeatureGeom(MarkContext *markContext);
-    //explicit GeoFeatureGeom(const GeoFeatureGeom& other) = delete;
+    GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat);
+    explicit GeoFeatureGeom(const GeoFeatureGeom& other) = delete;
     virtual ~GeoFeatureGeom() = default;
 
     psc::gl::aptrText2 createText(TextContext* textContext
         , const psc::gl::ptrFont2& font
-        , const Glib::ustring& code
-        , const psc::geo::PtrFeature& geoFeat);
+        , const Glib::ustring& code);
     static constexpr auto EVENT_MARK_SEGMENTS{12};
     static constexpr auto EVENT_MARK_RADIUS{1.0};
     static constexpr auto MAG_SIZE_FACTOR{5.0f};    // 5+ will be red, and a diameter of one lon/lat
-
-    psc::gl::aptrText2  getText();
+    static Glib::ustring getLabel(const std::shared_ptr<psc::geo::Properties>& props, const Glib::ustring& code);
+    psc::gl::aptrText2 getText();
     static psc::mem::active_ptr<GeoFeatureGeom> create(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat);
+    psc::geo::PtrFeature getFeature() {
+        return m_geoFeat;
+    }
 private:
     psc::gl::aptrText2 m_text;
+    psc::geo::PtrFeature m_geoFeat;
 };
 
 using PtrGeoFeatureGeom = psc::mem::active_ptr<GeoFeatureGeom>;

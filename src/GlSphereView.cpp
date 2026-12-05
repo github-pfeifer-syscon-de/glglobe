@@ -190,7 +190,6 @@ GlSphereView::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<p
 void
 GlSphereView::notifyGeoError(psc::geo::EventType eventType, const std::string& error)
 {
-    std::cout << "GlSphereView::notifyGeoError " << error << std::endl;
     m_log->log(psc::log::Level::Error, [&] {
         return psc::fmt::format("request notifyGeoError {} error {}", static_cast<int>(eventType), error);
     });
@@ -605,7 +604,7 @@ GlSphereView::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeat
                     if (auto lAddingGeom = addingGeom.lease()) {
                         lAddingGeom->setName(code);
                         lAddingGeom->create_vao();
-                        lAddingGeom->createText(m_earthTextContext, m_font, code, geoFeat);
+                        lAddingGeom->createText(m_earthTextContext, m_font, code);
                     }
                     m_markContext->addGeometry(addingGeom);
                     m_geoFeatureGeoms.push_back(addingGeom);
@@ -806,6 +805,16 @@ psc::gl::aptrGeom2
 GlSphereView::on_click_select(GdkEventButton* event, float mx, float my)
 {
     auto selected = m_markContext->hit2(mx, my);
+    if (selected) {
+        auto geoFeat = psc::mem::dynamic_pointer_cast<GeoFeatureGeom>(selected);
+        if (geoFeat && m_eventsConfig) {
+            if (auto lGeoFeat = geoFeat.lease()) {
+                auto features = lGeoFeat->getFeature();
+                auto info  = m_eventsConfig->getInfo(features->getProperties());
+                showMessage(info);
+            }
+        }
+    }
     return selected;
 }
 

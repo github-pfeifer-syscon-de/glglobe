@@ -23,8 +23,9 @@
 #include "GlSphereView.hpp"
 #include "TimezoneInfo.hpp"
 
-GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext)
+GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat)
 : psc::gl::Geom2(GL_LINES, markContext)
+, m_geoFeat{geoFeat}
 {
 }
 
@@ -32,42 +33,46 @@ GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext)
 psc::gl::aptrText2
 GeoFeatureGeom::createText(TextContext* textContext
         , const std::shared_ptr<psc::gl::Font2>& font
-        , const Glib::ustring& code
-        , const psc::geo::PtrFeature& geoFeat)
+        , const Glib::ustring& code)
 {
     m_text = psc::mem::make_active<psc::gl::Text2>(GL_TRIANGLES, textContext, font);
-    auto props = geoFeat->getProperties();
-    auto geom = geoFeat->getGeometry();
+    auto props = m_geoFeat->getProperties();
+    auto geom = m_geoFeat->getGeometry();
     auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
     if (pnt) {
-        auto mag = props->getDouble("mag");
         auto coord = pnt->getCoordinate();
         if (auto ltext = m_text.lease()) {
-            auto s = (Tz::geo2Vect(coord.getLongitude() , coord.getLatitude() ) * (GlSphereView::EARTH_RADIUS + 0.3f));
+            auto s = (Tz::geo2Vect(coord.getLongitude() , coord.getLatitude() ) * (GlSphereView::EARTH_RADIUS + 1.0f));
             ltext->setPosition(s);
             ltext->setScale(0.025f);
             Rotational rot(Tz::lon2Sphere(coord.getLongitude()), 0.0f, 0.0f);
             ltext->setRotation(rot);
-            auto label = Glib::ustring::sprintf("%.1lf %s", mag, code);
-            ltext->setText(label);
+            ltext->setText(getLabel(props, code));
         }
         textContext->addGeometry(m_text);
     }
     return m_text;
 }
 
+Glib::ustring
+GeoFeatureGeom::getLabel(const std::shared_ptr<psc::geo::Properties>& props, const Glib::ustring& code)
+{
+    auto mag = props->getDouble(psc::geo::GeoEventsConfig::PROP_MAGNITUDE);
+    return Glib::ustring::sprintf("%.1lf %s", mag, code);
+}
+
 psc::mem::active_ptr<GeoFeatureGeom>
 GeoFeatureGeom::create(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat)
 {
-    auto aptr = psc::mem::make_active<GeoFeatureGeom>(markContext);
+    auto aptr = psc::mem::make_active<GeoFeatureGeom>(markContext, geoFeat);
     auto props = geoFeat->getProperties();
     auto geom = geoFeat->getGeometry();
     auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
     if (pnt) {
         if (auto lAddingGeom = aptr.lease()) {
-            auto mag = static_cast<float>(props->getDouble("mag"));
+            auto mag = static_cast<float>(props->getDouble(psc::geo::GeoEventsConfig::PROP_MAGNITUDE));
             auto magScale = mag / MAG_SIZE_FACTOR;
-            lAddingGeom->setMarkable(false);
+            lAddingGeom->setMarkable(true);
             Color markCol(std::min(magScale, 1.0f)    // red
                     , std::max(1.0f - magScale, 0.0f) // green
                     , 0.0f);                             // blue
