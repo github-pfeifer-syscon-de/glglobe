@@ -17,11 +17,47 @@
  */
 
 #include <MarkContext.hpp>
-#include "TextContext.hpp"
+#include <TextContext.hpp>
+#include <cmath>
 
 #include "GeoFeatureGeom.hpp"
 #include "GlSphereView.hpp"
 #include "TimezoneInfo.hpp"
+
+Circle<float,12> GeoFeatureGeom::m_circle;
+
+template<typename T,size_t N>
+Circle<T,N>::Circle()
+{   // use precalculated values
+    for (size_t i = 0; i < N; ++i) {
+        auto rad = psc::con::Num::PImul2 * static_cast<T>(i) / static_cast<T>(N);
+        m_x[i] = std::cos(rad);
+        m_y[i] = std::sin(rad);
+    }
+}
+
+template<typename T,size_t N>
+T
+Circle<T,N>::getX(size_t i) const
+{
+    return m_x[i % N];
+}
+
+template<typename T,size_t N>
+T
+Circle<T,N>::getY(size_t i) const
+{
+    return m_y[i % N];
+}
+
+template<typename T,size_t N>
+void
+Circle<T,N>::create(T r, std::function<void(size_t i, T x, T y)> funct) const
+{
+    for (size_t i = 0; i <= N; ++i) {
+        funct(i, getX(i) * r, getY(i) * r);
+    }
+}
 
 GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat)
 : psc::gl::Geom2(GL_LINES, markContext)
@@ -29,30 +65,26 @@ GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeat
 {
 }
 
-
-psc::gl::aptrText2
-GeoFeatureGeom::createText(TextContext* textContext
-        , const std::shared_ptr<psc::gl::Font2>& font
-        , const Glib::ustring& code)
+void
+GeoFeatureGeom::setText(const psc::gl::aptrText2& text)
 {
-    m_text = psc::mem::make_active<psc::gl::Text2>(GL_TRIANGLES, textContext, font);
-    auto props = m_geoFeat->getProperties();
-    auto geom = m_geoFeat->getGeometry();
-    auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
-    if (pnt) {
-        auto coord = pnt->getCoordinate();
-        if (auto ltext = m_text.lease()) {
-            auto s = (Tz::geo2Vect(coord.getLongitude() , coord.getLatitude() ) * (GlSphereView::EARTH_RADIUS + 1.0f));
-            ltext->setPosition(s);
-            ltext->setScale(0.025f);
-            Rotational rot(Tz::lon2Sphere(coord.getLongitude()), 0.0f, 0.0f);
-            ltext->setRotation(rot);
-            ltext->setText(getLabel(props, code));
-        }
-        textContext->addGeometry(m_text);
-    }
-    return m_text;
+    m_text = text;
 }
+
+void
+GeoFeatureGeom::setVisible(bool visible)
+{
+    // adapted Version set just child elements
+    for (auto& geo : geometries) {
+        if (auto lgeo = geo.lease()) {
+            lgeo->setVisible(visible);
+        }
+    }
+    if (auto ltext = m_text.lease()) {
+        ltext->setVisible(visible);
+    }
+}
+
 
 Glib::ustring
 GeoFeatureGeom::getLabel(const std::shared_ptr<psc::geo::Properties>& props, const Glib::ustring& code)
@@ -62,7 +94,12 @@ GeoFeatureGeom::getLabel(const std::shared_ptr<psc::geo::Properties>& props, con
 }
 
 psc::mem::active_ptr<GeoFeatureGeom>
-GeoFeatureGeom::create(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat)
+GeoFeatureGeom::create(
+      MarkContext *markContext
+    , const psc::geo::PtrFeature& geoFeat
+    , TextContext* textContext
+    , const std::shared_ptr<psc::gl::Font2>& font
+    , const Glib::ustring& code)
 {
     auto aptr = psc::mem::make_active<GeoFeatureGeom>(markContext, geoFeat);
     auto props = geoFeat->getProperties();
@@ -73,28 +110,43 @@ GeoFeatureGeom::create(MarkContext *markContext, const psc::geo::PtrFeature& geo
             auto mag = static_cast<float>(props->getDouble(psc::geo::GeoEventsConfig::PROP_MAGNITUDE));
             auto magScale = mag / MAG_SIZE_FACTOR;
             lAddingGeom->setMarkable(true);
-            Color markCol(std::min(magScale, 1.0f)    // red
-                    , std::max(1.0f - magScale, 0.0f) // green
+            Color markCol(std::lerp(0.0f, 1.0f, std::min(magScale, 1.0f))    // red
+                    , std::lerp(1.0f, 0.0f, std::max(1.0f - magScale, 0.0f)) // green
                     , 0.0f);                             // blue
             auto coord = pnt->getCoordinate();
-            Position s{};
-            for (int i = 0; i <= EVENT_MARK_SEGMENTS; ++i) {   // create circular mark, aligned to sphere
-                auto rad = psc::con::Num::PImul2 * static_cast<float>(i) / static_cast<float>(EVENT_MARK_SEGMENTS);
-                auto x = std::sin(rad) * EVENT_MARK_RADIUS * magScale;
-                auto y = std::cos(rad) * EVENT_MARK_RADIUS * magScale;
-                Position e(Tz::geo2Vect(coord.getLongitude() + x, coord.getLatitude() + y) * (GlSphereView::EARTH_RADIUS + 0.1f));
+            Position s{};   // create circular mark, aligned to sphere
+            m_circle.create(EVENT_MARK_RADIUS * magScale, [&](size_t i, float x, float y) {
+                Position e(Tz::geo2Vect(coord.getLongitude() + x, coord.getLatitude() + y) * (GlSphereView::EARTH_RADIUS + ABOVE_SURFACE));
                 if (i > 0) {
                     lAddingGeom->addLine(s, e, markCol);
                 }
                 s = e;
+            });
+            auto line = psc::mem::make_active<psc::gl::Geom2>(GL_LINES, markContext);
+            markContext->addGeometry(line);
+            auto v = Tz::geo2Vect(coord.getLongitude(), coord.getLatitude());
+            s = v * (GlSphereView::EARTH_RADIUS + ABOVE_SURFACE);
+            auto e = v * (GlSphereView::EARTH_RADIUS + PIN_LENGTH);
+            if (auto lline = line.lease()) {
+                lline->addLine(s, e, markCol);
+                lline->create_vao();
+                lline->setVisible(false);
+                lline->setMarkable(false);
             }
+            lAddingGeom->addGeometry(line);
+            auto text = psc::mem::make_active<psc::gl::Text2>(GL_TRIANGLES, textContext, font);
+            if (auto ltext = text.lease()) {
+                ltext->setPosition(e);
+                ltext->setScale(0.03f);
+                Rotational rot(Tz::lon2Sphere(coord.getLongitude()), 0.0f, 0.0f);
+                ltext->setRotation(rot);
+                ltext->setText(getLabel(props, code));
+                ltext->setVisible(false);
+                ltext->setMarkable(false);
+            }
+            textContext->addGeometry(text);
+            lAddingGeom->setText(text);
         }
     }
     return aptr;
-}
-
-psc::gl::aptrText2
-GeoFeatureGeom::getText()
-{
-    return m_text;
 }

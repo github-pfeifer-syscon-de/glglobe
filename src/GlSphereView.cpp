@@ -38,17 +38,16 @@
 #include <psc_format.hpp>
 #include <psc_Files.hpp>
 
-
-#include "GlSphereView.hpp"
-#include "SunSet.hpp"
-#include "GeoJson.hpp"
 #include "ConfigDialog.hpp"
-#include "SphereGlArea.hpp"
-#include "GeoJsonGeometryHandler.hpp"
-#include "Moon.hpp"
+#include "TimezoneLayer.hpp"
+#include "GeoEventLayer.hpp"
+#include "GeoShapeLayer.hpp"
+#include "WeatherLayer.hpp"
 #include "GlGlobeWindow.hpp"
-#include "TimezoneInfo.hpp"
-#include "GeoFeatureGeom.hpp"
+#include "GlSphereView.hpp"
+#include "Moon.hpp"
+#include "SphereGlArea.hpp"
+#include "SunSet.hpp"
 
 GlSphereView::GlSphereView(
       const std::shared_ptr<Config>& config
@@ -130,9 +129,9 @@ void
 GlSphereView::calcuateEarthLight()
 {
     Glib::DateTime dateLocal = Glib::DateTime::create_now_local();
-	Glib::TimeSpan timeSpan = dateLocal.get_utc_offset();
-	double offsetUtcH = (double)(timeSpan) / (1.0e6 * 3600.0); // us -> h
-	//std::cout << "offsetUtcH " << offsetUtcH << std::endl;
+    Glib::TimeSpan timeSpan = dateLocal.get_utc_offset();
+    double offsetUtcH = (double)(timeSpan) / (1.0e6 * 3600.0); // us -> h
+    //std::cout << "offsetUtcH " << offsetUtcH << std::endl;
     Glib::DateTime dateUtc = Glib::DateTime::create_now_utc();
     float t = (float)(dateUtc.get_hour() * 60 + dateUtc.get_minute()) / (24.0f * 60.0f);
     //float d = (float)dateUtc.get_day_of_year();   // approximate season
@@ -141,15 +140,15 @@ GlSphereView::calcuateEarthLight()
     float r =  - t * static_cast<float>(psc::con::Num::PImul2);
     // https://en.wikipedia.org/wiki/Position_of_the_Sun
     //m_earth_declination_deg = -23.44f * std::cos((2.0f * M_PI) / 365.0f * (d + t + 9.0f));
-	SunSet sunSet(m_config->getLatitude(), m_config->getLongitude(), offsetUtcH);
-	sunSet.setCurrentDate(dateLocal.get_year(), dateLocal.get_month(), dateLocal.get_day_of_month());
-	m_earth_declination_deg = static_cast<float>(sunSet.calcSunDeclination());
-	m_sunRise = sunSet.calcSunrise();
+    SunSet sunSet(m_config->getLatitude(), m_config->getLongitude(), offsetUtcH);
+    sunSet.setCurrentDate(dateLocal.get_year(), dateLocal.get_month(), dateLocal.get_day_of_month());
+    m_earth_declination_deg = static_cast<float>(sunSet.calcSunDeclination());
+    m_sunRise = sunSet.calcSunrise();
     m_sunSet = sunSet.calcSunset();
-	//std::cout << "m_earth_declination_deg " << m_earth_declination_deg
-	//	      << " m_sunRise " << m_sunRise
-	//	      << " m_sunSet " << m_sunSet
-	//	      << std::endl;
+    //std::cout << "m_earth_declination_deg " << m_earth_declination_deg
+    //	      << " m_sunRise " << m_sunRise
+    //	      << " m_sunSet " << m_sunSet
+    //	      << std::endl;
     //std::cout << "d: " << d << " incl: " << incl << std::endl;
     float x = std::sin(r);
     float y = std::tan(Rotational::deg2radians(m_earth_declination_deg));
@@ -163,68 +162,19 @@ GlSphereView::view_update()
 {
     calcuateLight();    // do this only on timer updates as a sub minute precision is not needed
                         //   so we keep trigonometric functions out of rendering ...
-    if (m_timezoneInfo)
-        m_timezoneInfo->updateTime();
-    if (m_weather) {
-        auto productId = m_config->getWeatherProductId();
-        m_weather->check_product(productId);
+    if (m_timezoneLayer) {
+        m_timezoneLayer->updateTime();
     }
-    if (m_eventsConfig) {
-        if (m_eventsConfig->isUpdate()) {
-            m_eventsConfig->getEvents();
-        }
+    if (m_weatherLayer) {
+        m_weatherLayer->checkProduct();
+    }
+    if (m_geoEventLayer) {
+        m_geoEventLayer->checkUpdate();
     }
     updateTimer();
 
     m_naviGlArea->queue_draw();
     return false;   // as we somewhat between the functions (want to stop timer, and run it once) we deny the repetition here
-}
-
-void
-GlSphereView::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& features)
-{
-    //std::cout << "GlSphereView::notifyGeoEvents " << feats.size() << std::endl;
-    updateGeoFeatGeom(features);
-}
-
-void
-GlSphereView::notifyGeoError(psc::geo::EventType eventType, const std::string& error)
-{
-    m_log->log(psc::log::Level::Error, [&] {
-        return psc::fmt::format("request notifyGeoError {} error {}", static_cast<int>(eventType), error);
-    });
-    std::vector<psc::geo::PtrFeature> features;
-    updateGeoFeatGeom(features);    // remove display as we encountered an error
-}
-
-bool
-GlSphereView::setGeoEvents(const Glib::ustring& service, int updateSeconds)
-{
-    if (service.empty()) {
-        m_eventsConfig.reset();
-        std::vector<psc::geo::PtrFeature> features;
-        updateGeoFeatGeom(features);
-    }
-    else if (!m_eventsConfig || m_eventsConfig->getName() != service) {
-        if (m_eventsConfig) {
-            m_eventsConfig->removeListener(this);
-            m_eventsConfig.reset();
-        }
-        auto servs = psc::geo::GeoEventsConfig::getServices();
-        for (auto& serv : servs) {
-            if (serv->getName() == service) {
-                m_eventsConfig = serv;
-                m_eventsConfig->addListener(this);
-                m_eventsConfig->getEvents();    // for the changed display request an update
-                break;
-            }
-
-        }
-    }
-    if (m_eventsConfig) {
-        m_eventsConfig->setUpdateInterval(std::chrono::seconds{updateSeconds});
-    }
-    return true;
 }
 
 gboolean
@@ -249,20 +199,20 @@ GlSphereView::init_earth_shaders(Glib::Error &error)
         Glib::RefPtr<const Glib::Bytes> refFragm = Gio::Resource::lookup_data_global(
                                         RESOURCE::resource("sphere-fragment.glsl"));
 
-		std::string vertexVersioned, fragmVersioned;
-		#ifndef USE_GLES	// keep shaders compatbile, thats the main benefit of es 3.0
-		vertexVersioned = "#version 330 core\n";
-		fragmVersioned = "#version 330 core\n";
-		#else
-		vertexVersioned = "#version 300 es\n"
-			"precision mediump float;\n";
-		fragmVersioned = "#version 300 es\n"
-			"precision mediump float;\n";
-		#endif
-		const char* sVertex = (const char*)refVertex->get_data(szVertex);
-		vertexVersioned += sVertex;
-		const char *sFragm = (const char*)refFragm->get_data(szFragm);
-		fragmVersioned += sFragm;
+	std::string vertexVersioned, fragmVersioned;
+	#ifndef USE_GLES	// keep shaders compatbile, thats the main benefit of es 3.0
+	vertexVersioned = "#version 330 core\n";
+	fragmVersioned = "#version 330 core\n";
+	#else
+	vertexVersioned = "#version 300 es\n"
+		"precision mediump float;\n";
+	fragmVersioned = "#version 300 es\n"
+		"precision mediump float;\n";
+	#endif
+	const char* sVertex = (const char*)refVertex->get_data(szVertex);
+	vertexVersioned += sVertex;
+	const char *sFragm = (const char*)refFragm->get_data(szFragm);
+	fragmVersioned += sFragm;
         ret = m_earthContext->createProgram(vertexVersioned.c_str(), fragmVersioned.c_str(), error);
         // unclear the docs say something about  Glib::bytes_unref().
         //   but the Bytes doc says never do this manually...
@@ -299,20 +249,20 @@ GlSphereView::init_moon_shaders(Glib::Error &error)
                                             RESOURCE::resource("moon-vertex.glsl"));
         Glib::RefPtr<const Glib::Bytes> refMoonFragm = Gio::Resource::lookup_data_global(
                                             RESOURCE::resource("moon-fragment.glsl"));
-		std::string vertexVersioned, fragmVersioned;
-		#ifndef USE_GLES	// keep shaders compatbile, thats the main benefit of es 3.0
-		vertexVersioned = "#version 330 core\n";
-		fragmVersioned = "#version 330 core\n";
-		#else
-		vertexVersioned = "#version 300 es\n"
-			"precision mediump float;\n";
-		fragmVersioned = "#version 300 es\n"
-			"precision mediump float;\n";
-		#endif
-		const char* sVertex = (const char*)refMoonVertex->get_data(szMoonVertex);
-		vertexVersioned += sVertex;
-		const char *sFragm = (const char*)refMoonFragm->get_data(szMoonFragm);
-		fragmVersioned += sFragm;
+	std::string vertexVersioned, fragmVersioned;
+	#ifndef USE_GLES	// keep shaders compatbile, thats the main benefit of es 3.0
+	vertexVersioned = "#version 330 core\n";
+	fragmVersioned = "#version 330 core\n";
+	#else
+	vertexVersioned = "#version 300 es\n"
+		"precision mediump float;\n";
+	fragmVersioned = "#version 300 es\n"
+		"precision mediump float;\n";
+	#endif
+	const char* sVertex = (const char*)refMoonVertex->get_data(szMoonVertex);
+	vertexVersioned += sVertex;
+	const char *sFragm = (const char*)refMoonFragm->get_data(szMoonFragm);
+	fragmVersioned += sFragm;
 
         ret = m_moonContext->createProgram(vertexVersioned.c_str(), fragmVersioned.c_str(), error);
   }
@@ -349,13 +299,6 @@ GlSphereView::init(Gtk::GLArea *glArea)
         // take images from file should safe some memory
         m_normalMapTex = psc::gl::Tex2::fromFile(findFile("2k_earth_normal_map.tif"));
         m_speculatMapTex = psc::gl::Tex2::fromFile(findFile("2k_earth_specular_map.tif"));
-        m_weather_pix = Gdk::Pixbuf::create(Gdk::COLORSPACE_RGB, true, 8, get_weather_image_size(), get_weather_image_size());
-        m_weather_pix->fill(0x00);  // transp. black
-        m_weatherTex = psc::mem::make_active<psc::gl::Tex2>();
-        if (auto lweatherTex = m_weatherTex.lease()) {
-            lweatherTex->create(m_weather_pix);
-        }
-        refresh_weather_service();
     }
     m_font = std::make_shared<psc::gl::Font2>("sans-serif");    // Css2 name should give use some sans font
     m_text = psc::mem::make_active<psc::gl::Text2>(GL_TRIANGLES, m_textContext, m_font);
@@ -365,11 +308,13 @@ GlSphereView::init(Gtk::GLArea *glArea)
         ltext->setScale(0.020f);
         ltext->setPosition(pt);
     }
-    m_timezoneInfo = std::make_shared<TimezoneInfo>(m_config);
-    m_timezoneInfo->createGeometry(m_markContext, m_earthTextContext, m_font);
-
-    setGeoJsonFile(m_config->getGeoJsonFile());
-    setGeoEvents(m_config->getGeoEventsService(), m_config->getGeoEventsIntervalSeconds());
+    m_timezoneLayer = std::make_shared<TimezoneLayer>(m_config);
+    m_timezoneLayer->createGeometry(m_markContext, m_earthTextContext, m_font);
+    m_geoShapeLayer = std::make_shared<GeoShapeLayer>(this);
+    m_geoShapeLayer->setGeoJsonFile(m_config->getGeoJsonFile());
+    m_geoEventLayer = std::make_shared<GeoEventLayer>(this);
+    m_geoEventLayer->setGeoEvents(m_config->getGeoEventsService(), m_config->getGeoEventsIntervalSeconds());
+    m_weatherLayer = std::make_shared<WeatherLayer>(this, m_config);
     m_fixView = m_naviGlArea->getView();
     Rotational rot = get_rotation();
     m_naviGlArea->setRotation(rot);
@@ -401,7 +346,7 @@ GlSphereView::unrealize()
     }
     m_text.resetAll();
     m_earth.resetAll();
-    m_eventsConfig.reset();
+    m_geoEventLayer.reset();
     delete m_earthContext;
     delete m_textContext;
     delete m_earthTextContext;
@@ -409,128 +354,16 @@ GlSphereView::unrealize()
     m_nightTex.resetAll();
     m_normalMapTex.resetAll();
     m_speculatMapTex.resetAll();
-    m_weatherTex.resetAll();
+    m_weatherLayer.reset();
     debugGeom.resetAll();
-    m_timezoneInfo.reset();
+    m_timezoneLayer.reset();
     delete m_markContext;
-    geoJsonGeom.resetAll();
+    m_geoShapeLayer.reset();
     m_moon.resetAll();
     delete m_moonContext;
     m_moonTex.resetAll();
 }
 
-std::shared_ptr<Weather>
-GlSphereView::refresh_weather_service()
-{
-    Glib::ustring serviceId = m_config->getWeatherServiceId();
-    #ifdef CONFIG_DEBUG
-    std::cout << std::source_location::current()
-              << " serviceId " << serviceId << std::endl;
-    #endif
-    m_log->log(psc::log::Level::Info, [&] {
-        return psc::fmt::format("refresh serviceId {}", serviceId);
-    });
-    m_weather.reset();
-    auto serviceConf = m_config->getActiveWebMapServiceConf();
-    if (serviceConf) {
-        m_weather = m_config->getService(this, serviceConf);
-    }
-    if (m_weather) {
-        m_weather->setLog(m_log);
-        m_weather->signal_products_completed().connect(
-            sigc::mem_fun(*this, &GlSphereView::request_weather_product));
-        m_weather->capabilities();
-    }
-    request_weather_product();  // will clear weather view in any case
-    return m_weather;
-}
-
-void
-GlSphereView::request_weather_product()
-{
-    auto weatherProductId = m_config->getWeatherProductId();
-    m_log->log(psc::log::Level::Info, [&] {
-        return psc::fmt::format("request weather_product {}", weatherProductId);
-    });
-    m_weather_pix->fill(0x0);    // indicate something is going on by setting transp. black
-    update_weather_tex();
-    if (!weatherProductId.empty() && m_weather) {
-        m_weather->request(weatherProductId);
-    }
-}
-
-int
-GlSphereView::get_weather_image_size()
-{
-    return m_config->getWeatherImageSize();
-}
-
-/**
- *  with the original images alpha just on and off
- *   this function would allow some content sensitivity
- */
-void
-GlSphereView::color_to_alpha(Glib::RefPtr<Gdk::Pixbuf> pix)
-{
-    if (pix->get_n_channels() == 4) {
-        float weatherTransp = (float)m_config->getWeatherTransparency();
-        int pixwidth = pix->get_width();    // these will fit into our texture as we created it to fit
-        int pixheight = pix->get_height();
-        auto pixdata = pix->get_pixels();
-        int rowstride = pix->get_rowstride();
-        int n_channels = pix->get_n_channels();
-        for (int yp = 0; yp < pixheight; ++yp) {
-            guchar *p = pixdata + yp * rowstride;   // doing this once per row will be sufficient
-            for (int xp = 0; xp < pixwidth; ++xp) {
-                // The pixel we wish to modify
-                //guchar *p = pixdata + yp * rowstride + xp * n_channels;
-                // check byte order ???
-                guint alpha = std::max(std::max(p[0], p[1]), p[2]);
-                p[3] = (guint8)std::min((guint)(alpha * weatherTransp), 0xffu);  // alpha mask white = opaque, black = transparent
-                p += n_channels;
-            }
-        }
-    }
-    else {
-        std::cout << std::source_location::current()
-                  << " try to change alpha on pixmap without alpha!!!" << std::endl;
-    }
-}
-
-void
-GlSphereView::update_weather_tex()
-{
-    m_naviGlArea->make_current();   // context for gl calls
-    if (auto lweatherTex = m_weatherTex.lease()) {
-        lweatherTex->create(m_weather_pix);
-    }
-    m_naviGlArea->queue_draw();     // refresh
-}
-
-void
-GlSphereView::weather_image_notify(WeatherImageRequest& request)
-{
-    if (m_weather_pix) {
-        Glib::RefPtr<Gdk::Pixbuf> pix = request.get_pixbuf();
-        if (pix) {
-            // modify alpha it the provided alpha isn't what you like
-            //color_to_alpha(pix);
-            //std::cout << Weather::dump(pixdata, 64u) << std::endl;
-            // copy to dest
-            m_log->log(psc::log::Level::Info, [&] {
-                return psc::fmt::format("weather_image_notify width {} height {} n_chan {} sampl {}", pix->get_width(), pix->get_height(), pix->get_n_channels(), pix->get_bits_per_sample());
-            });
-            request.mapping(pix, m_weather_pix);
-            update_weather_tex();
-        }
-        else {
-            m_log->warn("notify no pixbuf from request");
-        }
-    }
-    else {
-        m_log->warn("notify no weather pixbuf");
-    }
-}
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -554,69 +387,6 @@ showVec(glm::vec3 &proj, const char* info)
 }
 #pragma GCC diagnostic pop
 
-void
-GlSphereView::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures)
-{
-    m_naviGlArea->make_current();
-    std::set<Glib::ustring> insertCodes;
-    if (m_eventsConfig) {   // collect all id's (keys) as a set
-        for (auto& geoFeat : geoFeatures) {
-            auto props = geoFeat->getProperties();
-            auto code = m_eventsConfig->getId(props);
-            insertCodes.insert(code);
-        }
-    }
-    // check existing geometries, remove outdated, remove existing from set
-    for (auto iter = m_geoFeatureGeoms.begin();  iter != m_geoFeatureGeoms.end();  ) {
-        auto featGeom = *iter;
-        if (auto lFeatGeom = featGeom.lease()) {
-            auto featName = lFeatGeom->getName();
-            auto iterCode = insertCodes.find(featName);
-            if (iterCode == insertCodes.end()) {
-                //std::cout << "remove geo feat " << featName << std::endl;
-                auto text = lFeatGeom->getText();
-                text.resetAll();
-                featGeom.resetAll();
-                iter = m_geoFeatureGeoms.erase(iter);
-            }
-            else {
-                insertCodes.erase(iterCode);    // remove matching entry
-                ++iter;
-            }
-        }
-        else {
-            auto remGeom = featGeom;
-            iter = m_geoFeatureGeoms.erase(iter);
-            remGeom.resetAll();
-        }
-    }
-    if (m_eventsConfig) {   // the set contains all id's we need to add
-        for (auto& geoFeat : geoFeatures) {
-            auto props = geoFeat->getProperties();
-            auto code = m_eventsConfig->getId(props);
-            auto iterCode = insertCodes.find(code);
-            if (iterCode != insertCodes.end()) {    // these we need to add
-                //std::cout << "Adding geo feat " << code << std::endl;
-                auto geom = geoFeat->getGeometry();
-                auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
-                if (pnt) {
-                    auto addingGeom{GeoFeatureGeom::create(m_markContext, geoFeat)};
-                    if (auto lAddingGeom = addingGeom.lease()) {
-                        lAddingGeom->setName(code);
-                        lAddingGeom->create_vao();
-                        lAddingGeom->createText(m_earthTextContext, m_font, code);
-                    }
-                    m_markContext->addGeometry(addingGeom);
-                    m_geoFeatureGeoms.push_back(addingGeom);
-                }
-                else {
-                    std::cout << "Expecting point for geo event " << code << std::endl;
-                }
-            }
-        }
-    }
-    m_naviGlArea->queue_draw();
-}
 
 void
 GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
@@ -641,7 +411,7 @@ GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)
     auto lnightTex = m_nightTex.lease();
     auto lnormalMapTex = m_normalMapTex.lease();
     auto lspeculatMapTex = m_speculatMapTex.lease();
-    auto lweatherTex = m_weatherTex.lease();
+    auto lweatherTex = m_weatherLayer->getWeatherTex().lease();
     if (learth
      && ldayTex
      && lnightTex
@@ -783,17 +553,11 @@ GlSphereView::customize_time(Glib::ustring prepared)
         auto shm = hm(m_sunSet);
         prepared.replace(pos, 4, shm);
     }
-	pos = prepared.find("%weather", 0);
+    pos = prepared.find("%weather", 0);
     if (pos != Glib::ustring::npos) {
         Glib::ustring info;
-        if (m_weather) {
-            auto prod = m_weather->find_product(m_config->getWeatherProductId());
-            if (prod) {
-                Glib::DateTime dateTime;
-                if (prod->latest(dateTime)) {
-                    info = dateTime.format("%R");
-                }
-            }
+        if (m_weatherLayer) {
+            info = m_weatherLayer->getLatest();
         }
         prepared.replace(pos, 8, info);
     }
@@ -806,14 +570,7 @@ GlSphereView::on_click_select(GdkEventButton* event, float mx, float my)
 {
     auto selected = m_markContext->hit2(mx, my);
     if (selected) {
-        auto geoFeat = psc::mem::dynamic_pointer_cast<GeoFeatureGeom>(selected);
-        if (geoFeat && m_eventsConfig) {
-            if (auto lGeoFeat = geoFeat.lease()) {
-                auto features = lGeoFeat->getFeature();
-                auto info  = m_eventsConfig->getInfo(features->getProperties());
-                showMessage(info);
-            }
-        }
+        m_geoEventLayer->showInfo(selected);
     }
     return psc::gl::aptrGeom2();    // as we don't want to "move" objects
 }
@@ -825,15 +582,18 @@ GlSphereView::on_motion_notify_event(GdkEventMotion* event, float mx, float my)
                               | Gdk::ModifierType::BUTTON2_MASK
                               | Gdk::ModifierType::BUTTON3_MASK)) != 0;
     if (!btn)  {
-        if (m_timezoneInfo) {
-            m_timezoneInfo->setAllVisible(false);
+        if (m_timezoneLayer) {
+            m_timezoneLayer->setAllVisible(false);
+        }
+        if (m_geoEventLayer) {
+            m_geoEventLayer->setAllVisible(false);
         }
         auto globe = m_earthContext->hit2(mx, my);
         if (!globe) {
-            m_timezoneInfo->setDotVisible(false);
+            m_timezoneLayer->setDotVisible(false);
             return false;
         }
-        m_timezoneInfo->setDotVisible(true);
+        m_timezoneLayer->setDotVisible(true);
         auto selected = m_markContext->hit2(mx, my);
         if (selected) {
             if (auto lsel = selected.lease()) {
@@ -974,58 +734,32 @@ GlSphereView::setNightTextureFile(std::string &nightTex)
     m_naviGlArea->queue_draw();
 }
 
-bool
-GlSphereView::setGeoJsonFile(const Glib::ustring& file)
+std::shared_ptr<Weather>
+GlSphereView::get_weather()
 {
-    bool ret = false;
-    if (!file.empty()) {
-        auto f = Gio::File::create_for_path(file);
-        if (!f->query_exists()) {
-            auto msg = psc::fmt::vformat(
-                _("The requested file {} does not exist.")
-                , psc::fmt::make_format_args(file));
-            showMessage(msg);
-        }
-        else {
-            auto cancel = Gio::Cancellable::create();
-            auto attr = f->query_info(cancel, "standard::*");
-            if (attr->get_size() > GEO_FILE_SIZE_LIMIT) {
-                auto size = attr->get_size();
-                auto msg = psc::fmt::vformat(
-                    _("The requested file {} exceeds the size limit {} with {}.")
-                        , psc::fmt::make_format_args(file, GEO_FILE_SIZE_LIMIT, size));
-                showMessage(msg);
-            }
-            else {
-                m_naviGlArea->make_current();
-                geoJsonGeom = psc::mem::make_active<psc::gl::Geom2>(GL_LINES, m_markContext);
-                m_markContext->addGeometry(geoJsonGeom);
-                if (auto lgeoJson = geoJsonGeom.lease()) {
-                    lgeoJson->setMarkable(false);
-                    try {
-                        Color color(0.6f, 0.6f, 0.6f);
-                        GeoJsonGeometryHandler handler(geoJsonGeom, color, EARTH_RADIUS + 0.01);
-                        GeoJson geoJson;
-                        geoJson.read(file, &handler);
-                        lgeoJson->create_vao();
-                        ret = true;
-                    }
-                    catch (const JsonException& ex) {
-                        auto err = ex.what();
-                        auto msg = psc::fmt::vformat(
-                                        _("Error {} loading json-file {}")
-                                        , psc::fmt::make_format_args(err, file));
-                        showMessage(msg);
-                    }
-                }
-            }
-        }
+    std::shared_ptr<Weather> weather;
+    if (m_weatherLayer) {
+        weather = m_weatherLayer->get_weather();
     }
-    else {
-        geoJsonGeom.resetAll();
+    return weather;
+}
+
+void
+GlSphereView::request_weather_product()
+{
+    if (m_weatherLayer) {
+        m_weatherLayer->request_weather_product();
     }
-    m_naviGlArea->queue_draw();
-    return ret;
+}
+
+std::shared_ptr<Weather>
+GlSphereView::refresh_weather_service()
+{
+    std::shared_ptr<Weather> weather;
+    if (m_weatherLayer) {
+        weather = m_weatherLayer->refresh_weather_service();
+    }
+    return weather;
 }
 
 void
@@ -1035,7 +769,6 @@ GlSphereView::showMessage(const std::string& msg, Gtk::MessageType msgType)
     dialog.run();
     dialog.hide();
 }
-
 
 void
 GlSphereView::time_format_changed(Gtk::Entry *time_format)

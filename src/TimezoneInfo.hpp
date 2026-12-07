@@ -18,9 +18,6 @@
 
 #pragma once
 
-#include <vector>
-#include <wchar.h>
-#include <locale>
 #include <string>
 
 #include "MarkContext.hpp"
@@ -83,18 +80,3 @@ private:
     psc::gl::aptrText2 ctext;
     bool warned{false};
 };
-
-class TimezoneInfo {
-public:
-    TimezoneInfo(const std::shared_ptr<Config>& config);
-    virtual ~TimezoneInfo();
-
-    std::vector<Tz> &getZones();
-    void createGeometry(MarkContext *markContext, TextContext *textContext, const psc::gl::ptrFont2& font);
-    void updateTime();
-    void setAllVisible(bool visible);
-    void setDotVisible(bool visible);
-private:
-    std::vector<Tz> zones;
-};
-

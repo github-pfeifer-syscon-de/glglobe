@@ -37,7 +37,6 @@
 #include <GeoEvents.hpp>
 
 #include "SphereContext.hpp"
-#include "TimezoneInfo.hpp"
 #include "MoonContext.hpp"
 #include "Config.hpp"
 #include "Weather.hpp"
@@ -47,12 +46,14 @@ class ConfigDialog;
 class SphereGlArea;
 class GlGlobeWindow;
 class GeoFeatureGeom;
+class TimezoneLayer;
+class GeoShapeLayer;
+class GeoEventLayer;
+class WeatherLayer;
 
 class GlSphereView
 : public Scene
-, public WeatherConsumer
 , public BaseConfigListener
-, public psc::geo::GeoEventListener
 {
 public:
     GlSphereView(const std::shared_ptr<Config>& config, Glib::StdStringView exec, GlGlobeWindow* glGlobeWindow);
@@ -71,11 +72,34 @@ public:
     std::shared_ptr<WeatherConfig> get_config() {
         return m_config;
     }
-    std::shared_ptr<Weather> get_weather() {
-        return m_weather;
+    SphereGlArea* getNaviGlArea() {
+        return m_naviGlArea;
     }
+    MarkContext* getMarkContext() {
+        return m_markContext;
+    }
+    std::shared_ptr<GeoShapeLayer> getGeoShapeLayer() {
+        return m_geoShapeLayer;
+    }
+    TextContext* getEarthTextContext() {
+        return m_earthTextContext;
+    }
+    psc::gl::ptrFont2 getFont() {
+        return m_font;
+    }
+    std::shared_ptr<GeoEventLayer> getGeoEventLayer() {
+        return m_geoEventLayer;
+    }
+    std::shared_ptr<WeatherLayer> getWeatherLayer() {
+        return m_weatherLayer;
+    }
+    std::shared_ptr<psc::log::Log> getLog() {
+        return m_log;
+    }
+    std::shared_ptr<Weather> get_weather() override;
+    void request_weather_product() override;
+    std::shared_ptr<Weather> refresh_weather_service() override;
     void pos_update();
-    void update_weather_tex();
     void lon_changed(Gtk::SpinButton* lon_spin);
     void lat_changed(Gtk::SpinButton* lat_spin);
     void setDayTextureFile(std::string &dayTex);
@@ -90,32 +114,20 @@ public:
     void time_format_changed(Gtk::Entry *time_format);
     //GeoDb *getGeoDb();
     bool on_motion_notify_event(GdkEventMotion* event, float mx, float my) override;
-    void weather_image_notify(WeatherImageRequest& request) override;
-    int get_weather_image_size() override;
     void weather_transparency_changed(Gtk::Scale *weather_transparency);
-    bool setGeoJsonFile(const Glib::ustring& file);
-    std::shared_ptr<Weather> refresh_weather_service();
-    void request_weather_product();
     void showMessage(const std::string& msg, Gtk::MessageType msgType = Gtk::MessageType::MESSAGE_INFO);
-    // as we have no Gis, so limit the complexity of usable files
-    static constexpr goffset GEO_FILE_SIZE_LIMIT{200*1024};
     static constexpr auto EARTH_RADIUS{30.0f};
     std::string findFile(const std::string& name);
     void closeConfigDlg() override;
     void save_config() override;
     void on_action_preferences() override;  // reopen config
-    void notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats) override;
-    void notifyGeoError(psc::geo::EventType eventType, const std::string& error) override;
-    bool setGeoEvents(const Glib::ustring& service, int updateSeconds);
 protected:
     Gdk::EventMask getAddEventMask() override;
     double julianDate();
     void calcuateEarthLight();
-    void color_to_alpha(Glib::RefPtr<Gdk::Pixbuf> pix);
     void calcuateMoonLight();
     gboolean init_moon_shaders(Glib::Error &error);
     gboolean init_earth_shaders(Glib::Error &error);
-    void updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures);
 private:
     std::shared_ptr<Config> m_config;
     Glib::StdStringView m_exec;
@@ -130,7 +142,6 @@ private:
     psc::gl::aptrTex2 m_nightTex;
     psc::gl::aptrTex2 m_normalMapTex;
     psc::gl::aptrTex2 m_speculatMapTex;
-    psc::gl::aptrTex2 m_weatherTex;
     psc::gl::ptrFont2 m_font;
     sigc::connection m_timer;               // Timer for regular updates
     Vector m_light;
@@ -141,13 +152,13 @@ private:
     gboolean view_update();
     psc::gl::aptrText2 m_text;
     psc::gl::aptrGeom2 debugGeom;
-    std::shared_ptr<TimezoneInfo> m_timezoneInfo;
+    std::shared_ptr<TimezoneLayer> m_timezoneLayer;
+    std::shared_ptr<GeoShapeLayer> m_geoShapeLayer;
+    std::shared_ptr<GeoEventLayer> m_geoEventLayer;
+    std::shared_ptr<WeatherLayer> m_weatherLayer;
     MarkContext *m_markContext;
     double m_sunRise;
     double m_sunSet;
-    std::shared_ptr<Weather> m_weather;
-    Glib::RefPtr<Gdk::Pixbuf> m_weather_pix;
-    psc::gl::aptrGeom2 geoJsonGeom;
     MoonContext *m_moonContext;
     psc::gl::aptrGeom2 m_moon;
     psc::gl::aptrTex2 m_moonTex;
@@ -161,8 +172,6 @@ private:
 
     std::shared_ptr<psc::log::Log> m_log;
     GlGlobeWindow* m_glGlobeWindow;
-    psc::geo::PtrGeoEventsConfig m_eventsConfig;
-    std::vector<psc::mem::active_ptr<GeoFeatureGeom>> m_geoFeatureGeoms;
 };
 
 struct RESOURCE {

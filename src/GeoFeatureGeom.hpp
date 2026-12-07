@@ -21,11 +21,32 @@
 #include <GeoJson2.hpp>
 #include <active_ptr.hpp>
 #include <GeoEvents.hpp>
+#include <Text2.hpp>
 
 class MarkContext;
 class TextContext;
 
 #pragma once
+
+
+// circle generator with give numbers of edges
+template<typename T, size_t N>
+class Circle
+{
+public:
+    Circle();
+    ~Circle() = default;
+
+    T getX(size_t i) const;
+    T getY(size_t i) const;
+    size_t getN() const {
+        return N;
+    }
+    void create(T r, std::function<void(size_t i, T x, T y)> funct) const;
+protected:
+    std::array<T, N> m_x;
+    std::array<T, N> m_y;
+};
 
 class GeoFeatureGeom
 : public psc::gl::Geom2 {
@@ -34,18 +55,27 @@ public:
     explicit GeoFeatureGeom(const GeoFeatureGeom& other) = delete;
     virtual ~GeoFeatureGeom() = default;
 
-    psc::gl::aptrText2 createText(TextContext* textContext
-        , const psc::gl::ptrFont2& font
-        , const Glib::ustring& code);
-    static constexpr auto EVENT_MARK_SEGMENTS{12};
     static constexpr auto EVENT_MARK_RADIUS{1.0};
     static constexpr auto MAG_SIZE_FACTOR{5.0f};    // 5+ will be red, and a diameter of one lon/lat
+    static constexpr auto ABOVE_SURFACE{0.1f};
+    static constexpr auto PIN_LENGTH{3.0f};
     static Glib::ustring getLabel(const std::shared_ptr<psc::geo::Properties>& props, const Glib::ustring& code);
-    psc::gl::aptrText2 getText();
-    static psc::mem::active_ptr<GeoFeatureGeom> create(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat);
+    void setText(const psc::gl::aptrText2& text);
+    static psc::mem::active_ptr<GeoFeatureGeom> create(
+        MarkContext *markContext
+        , const psc::geo::PtrFeature& geoFeat
+        , TextContext* textContext
+        , const std::shared_ptr<psc::gl::Font2>& font
+        , const Glib::ustring& code);
     psc::geo::PtrFeature getFeature() {
         return m_geoFeat;
     }
+    void setVisible(bool visible) override;
+    psc::gl::aptrText2 getText() {
+        return m_text;
+    }
+protected:
+    static Circle<float,12> m_circle;   // with c++26 this may be constexprionable
 private:
     psc::gl::aptrText2 m_text;
     psc::geo::PtrFeature m_geoFeat;

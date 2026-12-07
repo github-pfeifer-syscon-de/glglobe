@@ -25,6 +25,8 @@
 #include "ConfigDialog.hpp"
 #include "GlSphereView.hpp"
 #include "Config.hpp"
+#include "GeoShapeLayer.hpp"
+#include "GeoEventLayer.hpp"
 
 ConfigCoordGrid::ConfigCoordGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView)
 : BaseConfigGrid(cobject, refBuilder, sphereView)
@@ -255,7 +257,7 @@ ConfigGeoJsonGrid::geojsonfile_changed()
 {
     Glib::ustring file = m_geoJsonButton->get_filename();
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
-    bool success = getSphereView()->setGeoJsonFile(file);
+    bool success = getSphereView()->getGeoShapeLayer()->setGeoJsonFile(file);
     if (!success) {
         file = "";
     }
@@ -274,7 +276,7 @@ ConfigGeoJsonGrid::clearGeoFile()
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
     config->setGeoJsonFile("");
     m_geoJsonButton->set_filename("");
-    getSphereView()->setGeoJsonFile("");
+    getSphereView()->getGeoShapeLayer()->setGeoJsonFile("");
 }
 
 ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView)
@@ -311,7 +313,7 @@ ConfigGeoEventGrid::geoevent_changed()
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
     int intervalMinutes = m_spinGeoEventsInterval->get_value_as_int();
     auto service = m_comboGeoEvents->get_active_id();
-    bool success = getSphereView()->setGeoEvents(service, intervalMinutes * 60);    // set seconds
+    bool success = getSphereView()->getGeoEventLayer()->setGeoEvents(service, intervalMinutes * 60);    // set seconds
     if (!success) {
         service = "";
     }

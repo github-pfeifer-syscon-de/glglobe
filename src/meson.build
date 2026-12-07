@@ -14,6 +14,10 @@ sources = files(
     ,'PlotDialog.cpp'
     ,'Moon.cpp'
     ,'TimezoneInfo.cpp'
-    , 'GeoFeatureGeom.cpp'
+    ,'GeoFeatureGeom.cpp'
+    ,'TimezoneLayer.cpp'
+    ,'GeoShapeLayer.cpp'
+    ,'GeoEventLayer.cpp'
+    ,'WeatherLayer.cpp'
     )
 
