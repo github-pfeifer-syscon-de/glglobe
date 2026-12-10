@@ -269,6 +269,36 @@ Config::getGeoEventsIntervalSeconds()
     return 300;
 }
 
+void
+Config::setGeoEventsPastTimeHours(int hours)
+{
+    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_PAST_TIME, hours);
+}
+
+int
+Config::getGeoEventsPastTimeHours()
+{
+    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_PAST_TIME)) {
+        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_PAST_TIME);
+    }
+    return 12;
+}
+
+void
+Config::setGeoEventsMagnitude(int richter)
+{
+    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_MAGNITUDE, richter);
+}
+
+int
+Config::getGeoEventsMagnitude()
+{
+    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_MAGNITUDE)) {
+        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_MAGNITUDE);
+    }
+    return 4;
+}
+
 Glib::ustring
 Config::getTimerValue()
 {

@@ -61,6 +61,10 @@ public:
     Glib::ustring getGeoEventsService();
     void setGeoEventsIntervalSeconds(int seconds);
     int getGeoEventsIntervalSeconds();
+    void setGeoEventsPastTimeHours(int hours);
+    int getGeoEventsPastTimeHours();
+    void setGeoEventsMagnitude(int richter);
+    int getGeoEventsMagnitude();
     Glib::ustring getTimerValue();
     void setTimerValue(const Glib::ustring& timer);
     Glib::ustring getTimeValue();
@@ -86,6 +90,8 @@ protected:
     static constexpr auto GEO_JSON_FILE{"geoJsonFile"};
     static constexpr auto GEO_EVENTS_SERVICE{"geoEventsService"};
     static constexpr auto GEO_EVENTS_INTERVAL{"geoEventsInterval"};
+    static constexpr auto GEO_EVENTS_PAST_TIME{"geoEventsPastTime"};
+    static constexpr auto GEO_EVENTS_MAGNITUDE{"geoEventsMagnitude"};
     static constexpr auto GRP_TIME{"time"};
     static constexpr auto TIMER_VALUE{"timerValue"};
     static constexpr auto TIME_VALUE{"timeValue"};

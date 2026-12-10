@@ -313,7 +313,10 @@ GlSphereView::init(Gtk::GLArea *glArea)
     m_geoShapeLayer = std::make_shared<GeoShapeLayer>(this);
     m_geoShapeLayer->setGeoJsonFile(m_config->getGeoJsonFile());
     m_geoEventLayer = std::make_shared<GeoEventLayer>(this);
-    m_geoEventLayer->setGeoEvents(m_config->getGeoEventsService(), m_config->getGeoEventsIntervalSeconds());
+    m_geoEventLayer->setGeoEvents(m_config->getGeoEventsService()
+        , m_config->getGeoEventsIntervalSeconds()
+        , m_config->getGeoEventsPastTimeHours()
+        , m_config->getGeoEventsMagnitude());
     m_weatherLayer = std::make_shared<WeatherLayer>(this, m_config);
     m_fixView = m_naviGlArea->getView();
     Rotational rot = get_rotation();

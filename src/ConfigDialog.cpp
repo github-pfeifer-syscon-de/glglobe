@@ -296,8 +296,19 @@ ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefP
     }
     refBuilder->get_widget("spinGeoEventsInterval", m_spinGeoEventsInterval);
     if (m_spinGeoEventsInterval != nullptr) {
-        m_spinGeoEventsInterval->set_value(config->getGeoEventsIntervalSeconds() / 60); // display minutes
+        m_spinGeoEventsInterval->set_value(config->getGeoEventsIntervalSeconds() / SEC2MIN); // display minutes
         m_spinGeoEventsInterval->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
+    }
+    refBuilder->get_widget("spinGeoEventTime", m_spinGeoEventTime);
+    if (m_spinGeoEventTime != nullptr) {
+        m_spinGeoEventTime->set_value(config->getGeoEventsPastTimeHours());
+        m_spinGeoEventTime->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
+    }
+    refBuilder->get_widget("spinGeoEventMagnitude", m_spinGeoEventMagnitude);
+    if (m_spinGeoEventMagnitude != nullptr) {
+        m_spinGeoEventMagnitude->set_value(config->getGeoEventsMagnitude());
+        m_spinGeoEventMagnitude->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
+
     }
 }
 
@@ -312,13 +323,21 @@ ConfigGeoEventGrid::geoevent_changed()
 {
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
     int intervalMinutes = m_spinGeoEventsInterval->get_value_as_int();
+    int pastHours = m_spinGeoEventTime->get_value_as_int();
+    int magnitude = m_spinGeoEventMagnitude->get_value_as_int();
     auto service = m_comboGeoEvents->get_active_id();
-    bool success = getSphereView()->getGeoEventLayer()->setGeoEvents(service, intervalMinutes * 60);    // set seconds
+    bool success = getSphereView()->getGeoEventLayer()->setGeoEvents(
+        service
+        , intervalMinutes * SEC2MIN    // set seconds
+        , pastHours
+        , magnitude);
     if (!success) {
         service = "";
     }
     m_comboGeoEvents->set_active_id(service);
     config->setGeoEventsService(service);
+    config->setGeoEventsPastTimeHours(pastHours);
+    config->setGeoEventsMagnitude(magnitude);
 }
 
 

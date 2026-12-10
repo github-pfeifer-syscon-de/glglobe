@@ -31,7 +31,7 @@ public:
     virtual ~GeoEventLayer() = default;
     void notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats) override;
     void notifyGeoError(psc::geo::EventType eventType, const std::string& error) override;
-    bool setGeoEvents(const Glib::ustring& service, int updateSeconds);
+    bool setGeoEvents(const Glib::ustring& service, int updateSeconds, int pastHours, int minMagnitude);
     void updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures);
     void checkUpdate() {
         if (m_eventsConfig->isUpdate()) {
@@ -46,9 +46,12 @@ public:
             }
         }
     }
+protected:
+    void startQuery();
 private:
     GlSphereView* m_glSphereView;
     psc::geo::PtrGeoEventsConfig m_eventsConfig;
     std::vector<psc::mem::active_ptr<GeoFeatureGeom>> m_geoFeatureGeoms;
-
+    bool m_queryStarted{};
+    bool m_queryDefered{};
 };

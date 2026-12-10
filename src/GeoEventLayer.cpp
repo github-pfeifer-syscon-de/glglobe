@@ -35,6 +35,25 @@ GeoEventLayer::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<
         return psc::fmt::format("notifyGeoEvents {} got {} ", static_cast<int>(eventType), features.size());
     });
     updateGeoFeatGeom(features);
+    m_queryStarted = false;
+    if (m_queryDefered) {
+        m_queryDefered = false;
+        startQuery();
+    }
+}
+
+void
+GeoEventLayer::startQuery()
+{
+    if (m_eventsConfig) {
+        if (!m_queryStarted) {
+            m_queryStarted = true;
+            m_eventsConfig->getEvents();    // for the changed display request an update
+        }
+        else {
+            m_queryDefered = true;
+        }
+    }
 }
 
 void
@@ -45,11 +64,20 @@ GeoEventLayer::notifyGeoError(psc::geo::EventType eventType, const std::string& 
     });
     std::vector<psc::geo::PtrFeature> features;
     updateGeoFeatGeom(features);    // remove display as we encountered an error
+    m_queryStarted = false;
+    if (m_queryDefered) {
+        m_queryDefered = false;
+        startQuery();
+    }
 }
 
 bool
-GeoEventLayer::setGeoEvents(const Glib::ustring& service, int updateSeconds)
+GeoEventLayer::setGeoEvents(const Glib::ustring& service
+    , int updateSeconds
+    , int pastHours
+    , int minMagnitude)
 {
+    bool query{};
     if (service.empty()) {
         m_eventsConfig.reset();
         std::vector<psc::geo::PtrFeature> features;
@@ -65,14 +93,27 @@ GeoEventLayer::setGeoEvents(const Glib::ustring& service, int updateSeconds)
             if (serv->getName() == service) {
                 m_eventsConfig = serv;
                 m_eventsConfig->addListener(this);
-                m_eventsConfig->getEvents();    // for the changed display request an update
+                query = true;
                 break;
             }
 
         }
     }
     if (m_eventsConfig) {
-        m_eventsConfig->setUpdateInterval(std::chrono::seconds{updateSeconds});
+        std::chrono::seconds secUpd{updateSeconds};
+        m_eventsConfig->setUpdateInterval(secUpd);
+        std::chrono::hours pastQuery{pastHours};
+        if (pastQuery != m_eventsConfig->getQueryTimeRange()) {
+            m_eventsConfig->setQueryTimeRange(pastQuery);
+            query = true;
+        }
+        if (minMagnitude != m_eventsConfig->getMinMagnitude()) {
+            m_eventsConfig->setMinMagnitude(minMagnitude);
+            query = true;
+        }
+        if (query) {
+            startQuery();
+        }
     }
     return true;
 }

@@ -80,18 +80,19 @@ private:
 };
 
 class ConfigGeoEventGrid
-: public BaseConfigGrid
-{
+: public BaseConfigGrid {
 public:
     ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefPtr<Gtk::Builder>& refBuilder, GlSphereView* sphereView);
     virtual ~ConfigGeoEventGrid() = default;
 protected:
     GlSphereView* getSphereView();
     void geoevent_changed();
+    static constexpr auto SEC2MIN{60};
 private:
     Gtk::ComboBoxText* m_comboGeoEvents{};
     Gtk::SpinButton* m_spinGeoEventsInterval{};
-
+    Gtk::SpinButton* m_spinGeoEventTime{};
+    Gtk::SpinButton* m_spinGeoEventMagnitude{};
 };
 
 class ConfigDialog
