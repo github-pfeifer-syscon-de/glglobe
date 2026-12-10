@@ -129,7 +129,7 @@ GeoEventLayer::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFea
                         , geoFeat
                         , m_glSphereView->getEarthTextContext()
                         , m_glSphereView->getFont()
-                        , code)};
+                        , m_eventsConfig)};
                     if (auto lAddingGeom = addingGeom.lease()) {
                         lAddingGeom->setName(code);
                         lAddingGeom->create_vao();

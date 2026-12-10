@@ -34,19 +34,60 @@ template<typename T, size_t N>
 class Circle
 {
 public:
-    Circle();
+    Circle() {// use precalculated values
+        for (size_t i = 0; i < N; ++i) {
+            auto rad = psc::con::Num::PImul2 * static_cast<T>(i) / static_cast<T>(N);
+            m_x[i] = std::cos(rad);
+            m_y[i] = std::sin(rad);
+        }
+    }
     ~Circle() = default;
 
-    T getX(size_t i) const;
-    T getY(size_t i) const;
+    T getX(size_t i) const {
+        return m_x[i % N];
+    }
+    T getY(size_t i) const {
+        return m_y[i % N];
+    }
+
     size_t getN() const {
         return N;
     }
-    void create(T r, std::function<void(size_t i, T x, T y)> funct) const;
+    void create(T r, std::function<void(size_t i, T x, T y)> funct) const{
+        for (size_t i = 0; i <= N; ++i) {
+            funct(i, getX(i) * r, getY(i) * r);
+        }
+    }
+
 protected:
     std::array<T, N> m_x;
     std::array<T, N> m_y;
 };
+
+
+template<typename T, size_t N, T... args>
+class Star
+: public Circle<T, N>
+{
+public:
+    Star()
+    : Circle<T,N>()
+    {
+    }
+    ~Star() = default;
+
+    void create(T r, std::function<void(size_t i, T x, T y)> funct) const {
+        for (size_t i = 0; i <= N; ++i) {
+            T d = r * (i % (sizeof ...(args) + 1) == 0
+                ? static_cast<T>(1.0)
+                : m_stops[i % (sizeof ...(args))]);
+            funct(i, Star::getX(i) * d, Star::getY(i) * d);
+        }
+    }
+protected:
+    const std::array<T, sizeof...(args)> m_stops{args...};
+};
+
 
 class GeoFeatureGeom
 : public psc::gl::Geom2 {
@@ -57,7 +98,7 @@ public:
 
     static constexpr auto EVENT_MARK_RADIUS{1.0};
     static constexpr auto MAG_SIZE_FACTOR{5.0f};    // 5+ will be red, and a diameter of one lon/lat
-    static constexpr auto ABOVE_SURFACE{0.1f};
+    static constexpr auto ABOVE_SURFACE{0.05f};
     static constexpr auto PIN_LENGTH{3.0f};
     static Glib::ustring getLabel(const std::shared_ptr<psc::geo::Properties>& props, const Glib::ustring& code);
     void setText(const psc::gl::aptrText2& text);
@@ -66,7 +107,7 @@ public:
         , const psc::geo::PtrFeature& geoFeat
         , TextContext* textContext
         , const std::shared_ptr<psc::gl::Font2>& font
-        , const Glib::ustring& code);
+        , const psc::geo::PtrGeoEventsConfig& config);
     psc::geo::PtrFeature getFeature() {
         return m_geoFeat;
     }
@@ -75,7 +116,9 @@ public:
         return m_text;
     }
 protected:
-    static Circle<float,12> m_circle;   // with c++26 this may be constexprionable
+    // ratio ~0.5 makes it look like winter
+    using StarShape = Star<float,12,0.7f>;
+    static StarShape m_star;   // with c++26 this may be constexprionable
 private:
     psc::gl::aptrText2 m_text;
     psc::geo::PtrFeature m_geoFeat;

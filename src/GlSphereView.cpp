@@ -365,28 +365,6 @@ GlSphereView::unrealize()
 }
 
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-function"
-static void
-showMat(glm::mat4 &proj, const char* info)
-{
-    std::cout << info << " ----------" << "\n";
-    for (int y = 0; y < 4; ++y) {
-        std::cout << std::fixed << std::setprecision(3) << std::setw(8)
-                  << (proj[0][y]) << "|" << (proj[1][y]) << "|" << (proj[2][y]) << "|" << (proj[3][y])
-                  << std::endl;
-    }
-}
-static void
-showVec(glm::vec3 &proj, const char* info)
-{
-    std::cout << info << " ----------" << "\n";
-    std::cout << std::fixed << std::setprecision(3) << std::setw(8)
-              << proj.x << "|" << proj.y << "|" << proj.z
-              << std::endl;
-}
-#pragma GCC diagnostic pop
-
 
 void
 GlSphereView::draw(Gtk::GLArea *glArea, Matrix &projin, Matrix &view)

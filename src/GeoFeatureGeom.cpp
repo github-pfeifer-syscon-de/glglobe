@@ -16,48 +16,21 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <iostream>
+#include <iomanip>
 #include <MarkContext.hpp>
 #include <TextContext.hpp>
 #include <cmath>
+#include <glm/glm.hpp>
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/euler_angles.hpp> // eulerAngleYXZ
 
 #include "GeoFeatureGeom.hpp"
 #include "GlSphereView.hpp"
 #include "TimezoneInfo.hpp"
 
-Circle<float,12> GeoFeatureGeom::m_circle;
+GeoFeatureGeom::StarShape GeoFeatureGeom::m_star;
 
-template<typename T,size_t N>
-Circle<T,N>::Circle()
-{   // use precalculated values
-    for (size_t i = 0; i < N; ++i) {
-        auto rad = psc::con::Num::PImul2 * static_cast<T>(i) / static_cast<T>(N);
-        m_x[i] = std::cos(rad);
-        m_y[i] = std::sin(rad);
-    }
-}
-
-template<typename T,size_t N>
-T
-Circle<T,N>::getX(size_t i) const
-{
-    return m_x[i % N];
-}
-
-template<typename T,size_t N>
-T
-Circle<T,N>::getY(size_t i) const
-{
-    return m_y[i % N];
-}
-
-template<typename T,size_t N>
-void
-Circle<T,N>::create(T r, std::function<void(size_t i, T x, T y)> funct) const
-{
-    for (size_t i = 0; i <= N; ++i) {
-        funct(i, getX(i) * r, getY(i) * r);
-    }
-}
 
 GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat)
 : psc::gl::Geom2(GL_LINES, markContext)
@@ -93,16 +66,42 @@ GeoFeatureGeom::getLabel(const std::shared_ptr<psc::geo::Properties>& props, con
     return Glib::ustring::sprintf("%.1lf %s", mag, code);
 }
 
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+static void
+showMat(glm::mat4 &proj, const char* info)
+{
+    std::cout << info << " ----------" << "\n";
+    for (int y = 0; y < 4; ++y) {
+        std::cout << std::fixed << std::setprecision(3) << std::setw(8)
+                  << (proj[0][y]) << "|" << (proj[1][y]) << "|" << (proj[2][y]) << "|" << (proj[3][y])
+                  << std::endl;
+    }
+}
+
+static std::string
+showVec(glm::vec3 &proj)    // , const char* info
+{
+    //std::cout << info << " ----------" << "\n";
+    return std::format("{:.3f}|{:.3f}|{:.3f}", proj.x, proj.y, proj.z);
+    //std::cout << std::fixed << std::setprecision(3) << std::setw(8)
+    //          << proj.x << "|" << proj.y << "|" << proj.z
+    //          << std::endl;
+}
+#pragma GCC diagnostic pop
+
 psc::mem::active_ptr<GeoFeatureGeom>
 GeoFeatureGeom::create(
       MarkContext *markContext
     , const psc::geo::PtrFeature& geoFeat
     , TextContext* textContext
     , const std::shared_ptr<psc::gl::Font2>& font
-    , const Glib::ustring& code)
+    , const psc::geo::PtrGeoEventsConfig& eventsConfig)
 {
     auto aptr = psc::mem::make_active<GeoFeatureGeom>(markContext, geoFeat);
     auto props = geoFeat->getProperties();
+    auto code = eventsConfig->getId(props);
     auto geom = geoFeat->getGeometry();
     auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
     if (pnt) {
@@ -114,19 +113,28 @@ GeoFeatureGeom::create(
                     , std::lerp(1.0f, 0.0f, std::max(1.0f - magScale, 0.0f)) // green
                     , 0.0f);                             // blue
             auto coord = pnt->getCoordinate();
-            Position s{};   // create circular mark, aligned to sphere
-            m_circle.create(EVENT_MARK_RADIUS * magScale, [&](size_t i, float x, float y) {
-                Position e(Tz::geo2Vect(coord.getLongitude() + x, coord.getLatitude() + y) * (GlSphereView::EARTH_RADIUS + ABOVE_SURFACE));
+            //std::cout << "lon " << coord.getLongitude()
+            //          << " lat " << coord.getLatitude()
+            //          << " info " << eventsConfig->getInfo(props) << std::endl;
+            glm::mat4 rotation = glm::eulerAngleYX(
+                static_cast<float>(glm::radians(Tz::lon2Sphere(coord.getLongitude())))
+                , static_cast<float>(glm::radians(-coord.getLatitude())));
+            //showMat(rotation, "rotation");
+            auto v = Tz::geo2Vect(coord.getLongitude(), coord.getLatitude());
+            Position center = v * (GlSphereView::EARTH_RADIUS + ABOVE_SURFACE);
+            lAddingGeom->setPosition(center);
+            Position s{};   // create circular mark, aligned to sphere, prefer extra transform to make points appear in same plane (less sin+cos)
+            m_star.create(EVENT_MARK_RADIUS * magScale, [&](size_t i, float x, float y) {
+                auto p4 = rotation * glm::vec4{x, y, 0.0f, 1.0f};
+                auto e = glm::vec3{p4} / p4.w;
                 if (i > 0) {
                     lAddingGeom->addLine(s, e, markCol);
                 }
                 s = e;
             });
             auto line = psc::mem::make_active<psc::gl::Geom2>(GL_LINES, markContext);
-            markContext->addGeometry(line);
-            auto v = Tz::geo2Vect(coord.getLongitude(), coord.getLatitude());
-            s = v * (GlSphereView::EARTH_RADIUS + ABOVE_SURFACE);
-            auto e = v * (GlSphereView::EARTH_RADIUS + PIN_LENGTH);
+            s = Position{}; // since this is used as sub geometry, use position relative of mark
+            auto e = v * PIN_LENGTH; // (GlSphereView::EARTH_RADIUS + PIN_LENGTH);
             if (auto lline = line.lease()) {
                 lline->addLine(s, e, markCol);
                 lline->create_vao();
@@ -136,6 +144,7 @@ GeoFeatureGeom::create(
             lAddingGeom->addGeometry(line);
             auto text = psc::mem::make_active<psc::gl::Text2>(GL_TRIANGLES, textContext, font);
             if (auto ltext = text.lease()) {
+                e = v * (GlSphereView::EARTH_RADIUS + PIN_LENGTH);
                 ltext->setPosition(e);
                 ltext->setScale(0.03f);
                 Rotational rot(Tz::lon2Sphere(coord.getLongitude()), 0.0f, 0.0f);
