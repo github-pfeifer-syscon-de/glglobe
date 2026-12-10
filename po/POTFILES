@@ -3,13 +3,16 @@
 # Package source files
 src/GlGlobeApp.cpp
 src/GlGlobeWindow.cpp
-src/ConfigDialog.cpp
 src/GlSphereView.cpp
-src/WeatherDialog.cpp
+src/ConfigDialog.cpp
+src/GeoEventLayer.cpp
+src/GeoShapeLayer.cpp
+src/SphereContext.cpp
+src/TimezoneLayer.cpp
+src/WeatherLayer.cpp
 src/Timer.cpp
 res/abt-dlg.ui
 res/app-menu.ui
 res/timer-dlg.ui
-res/weather-dlg.ui
 res/cfg-dlg.ui
 res/plot-dlg.ui

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: glglobe 0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-01-27 15:42+0100\n"
+"POT-Creation-Date: 2026-12-10 14:55+0100\n"
 "PO-Revision-Date: 2024-12-05 15:05+0100\n"
 "Last-Translator: Roland Pfeifer <glglobe@pfeifer-syscon.de>\n"
 "Language-Team: de <glglobe@pfeifer-syscon.de>\n"
@@ -16,14 +16,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/GlGlobeApp.cpp:98 src/GlGlobeWindow.cpp:125 src/GlGlobeWindow.cpp:175
-#: src/GlGlobeWindow.cpp:206 src/ConfigDialog.cpp:480 src/Timer.cpp:50
+#: src/GlGlobeApp.cpp:98 src/GlGlobeWindow.cpp:125 src/GlGlobeWindow.cpp:155
+#: src/GlGlobeWindow.cpp:186 src/ConfigDialog.cpp:371 src/Timer.cpp:50
 #, c++-format
 msgid "No \"{}\" object in {}"
 msgstr "Kein \"{}\" Object in {}"
 
-#: src/GlGlobeApp.cpp:105 src/GlGlobeWindow.cpp:132 src/GlGlobeWindow.cpp:183
-#: src/GlGlobeWindow.cpp:214 src/ConfigDialog.cpp:488
+#: src/GlGlobeApp.cpp:105 src/GlGlobeWindow.cpp:132 src/GlGlobeWindow.cpp:163
+#: src/GlGlobeWindow.cpp:194 src/ConfigDialog.cpp:379
 #, c++-format
 msgid "Error {} while loading {}"
 msgstr "Fehler {} beim laden von {}"
@@ -32,68 +32,25 @@ msgstr "Fehler {} beim laden von {}"
 msgid "Error saving config"
 msgstr "Fehler beim speichern der Konfiguration"
 
-#: src/GlSphereView.cpp:759 src/GlSphereView.cpp:833
+#: src/GlSphereView.cpp:631 src/GlSphereView.cpp:705
 #, c++-format
 msgid "Error {} setting {} texture"
 msgstr "Fehler {} beim setzen der {}-Textur"
 
-#: src/GlSphereView.cpp:854
+#: src/GeoShapeLayer.cpp:40
 #, c++-format
 msgid "The requested file {} does not exist."
 msgstr "Die Datei {} existiert nicht."
 
-#: src/GlSphereView.cpp:864
+#: src/GeoShapeLayer.cpp:50
 #, c++-format
 msgid "The requested file {} exceeds the size limit {} with {}."
 msgstr "Die Datei {} überschreitet das Limit {} mit {}."
 
-#: src/GlSphereView.cpp:885
+#: src/GeoShapeLayer.cpp:71
 #, fuzzy, c++-format
 msgid "Error {} loading json-file {}"
 msgstr "Fehler {} beim laden der Json-Datei {}"
-
-#: src/WeatherDialog.cpp:89 res/weather-dlg.ui:105
-msgid "Name"
-msgstr "Name"
-
-#: src/WeatherDialog.cpp:92
-msgid "Start"
-msgstr "Start"
-
-#: src/WeatherDialog.cpp:93
-msgid "End"
-msgstr "Ende"
-
-#: src/WeatherDialog.cpp:94
-msgid "Period"
-msgstr "Periode"
-
-#: src/WeatherDialog.cpp:99
-msgid "Date"
-msgstr "Datum"
-
-#: src/WeatherDialog.cpp:100
-msgid "Level"
-msgstr "Ebene"
-
-#: src/WeatherDialog.cpp:101
-msgid "Message"
-msgstr "Nachricht"
-
-#: src/WeatherDialog.cpp:277
-#, c++-format
-msgid "Please select a non empty name \"{}\"."
-msgstr "Bitte verwenden sie keinen leeren Namen \"{}\"."
-
-#: src/WeatherDialog.cpp:287
-#, c++-format
-msgid "Please select a unique name \"{}\" has already been used."
-msgstr ""
-"Bitte verwenden Sie einen eindeutigen Name, \"{}\" wurde bereits verwendet."
-
-#: src/WeatherDialog.cpp:293
-msgid "Please try \"Refresh\" first."
-msgstr "Bitte verwenden Sie \"Aktualisieren\" um die Einstellung zu testen."
 
 #: src/Timer.cpp:104
 #, c++-format
@@ -170,67 +127,19 @@ msgstr "Um (z.B. Stunde:Minute)"
 msgid "Reminder"
 msgstr "Erinnerung"
 
-#: res/weather-dlg.ui:70
-msgid "Type"
-msgstr "Typ"
-
-#: res/weather-dlg.ui:92
-msgid "WebMapService WMS, or RealEarth (which is non-generic)"
-msgstr "WebMapService WMS, oder RealEarth (nicht generisch)"
-
-#: res/weather-dlg.ui:127
-msgid "A unique name that helps to identifiy the service"
-msgstr "Ein eindeutiger Name um den Service zu identifizieren"
-
-#: res/weather-dlg.ui:140
-msgid "Address"
-msgstr "Adresse"
-
-#: res/weather-dlg.ui:162
-msgid "The base address or URL for the info request"
-msgstr "Die Basisadresse (URL) für die Infoanfrage"
-
-#: res/weather-dlg.ui:175
-msgid "Delay (min.)"
-msgstr "Verzügerung (Minuten)"
-
-#: res/weather-dlg.ui:198
-msgid "Use near current time"
-msgstr "Verwende nahe der aktuellen Zeit"
-
-#: res/weather-dlg.ui:214
-msgid "see Help"
-msgstr "siehe Hilfe"
-
-#: res/weather-dlg.ui:228
-msgid "Products"
-msgstr "Produkte"
-
-#: res/weather-dlg.ui:275 res/cfg-dlg.ui:501
-msgid "Description"
-msgstr "Beschreibung"
-
-#: res/weather-dlg.ui:307
-msgid "Free services use a delay (more infos see Help)"
-msgstr "Freie Services verwenden eine Verzögerung (siehe Hilfe)"
-
-#: res/weather-dlg.ui:321
-msgid "Protocol"
-msgstr "Protokoll"
-
-#: res/cfg-dlg.ui:46
+#: res/cfg-dlg.ui:67
 msgid "Longitude"
 msgstr "Längengrad"
 
-#: res/cfg-dlg.ui:70
+#: res/cfg-dlg.ui:91
 msgid "Latitude"
 msgstr "Breitengrad"
 
-#: res/cfg-dlg.ui:93
+#: res/cfg-dlg.ui:114
 msgid "Text"
 msgstr "Text"
 
-#: res/cfg-dlg.ui:112
+#: res/cfg-dlg.ui:131
 msgid ""
 "Format (see <a href='https://gnome.pages.gitlab.gnome.org/glibmm/"
 "classGlib_1_1DateTime.html#a7795905c8db173a973f965a7f27c7f51'>glib DateTime "
@@ -238,101 +147,134 @@ msgid ""
 "strftime/'>strftime</a>)"
 msgstr ""
 
-#: res/cfg-dlg.ui:137
+#: res/cfg-dlg.ui:158
 msgid "Coordinate"
 msgstr "Koordinate"
 
-#: res/cfg-dlg.ui:155
+#: res/cfg-dlg.ui:176
 msgid "Day"
 msgstr "Tag"
 
-#: res/cfg-dlg.ui:167
+#: res/cfg-dlg.ui:188
 msgid "Day texture"
 msgstr "Tagestextur"
 
-#: res/cfg-dlg.ui:176 res/cfg-dlg.ui:213
+#: res/cfg-dlg.ui:197 res/cfg-dlg.ui:234
 msgid "Default"
 msgstr "Standard"
 
-#: res/cfg-dlg.ui:192
+#: res/cfg-dlg.ui:213
 msgid "Night"
 msgstr "Nacht"
 
-#: res/cfg-dlg.ui:204
+#: res/cfg-dlg.ui:225
 msgid "Night texture"
 msgstr "Nachttextur"
 
-#: res/cfg-dlg.ui:228
+#: res/cfg-dlg.ui:249
 msgid "Texture origin"
 msgstr "Texturursprung"
 
-#: res/cfg-dlg.ui:258
+#: res/cfg-dlg.ui:279
 msgid "Texture"
 msgstr "Textur"
 
-#: res/cfg-dlg.ui:277
+#: res/cfg-dlg.ui:298
 msgid "Twilight"
 msgstr "Zwielicht"
 
-#: res/cfg-dlg.ui:304
+#: res/cfg-dlg.ui:325
 msgid "Ambient"
 msgstr "Umgebungungslicht"
 
-#: res/cfg-dlg.ui:317
+#: res/cfg-dlg.ui:338
 msgid "Diffuse"
 msgstr "Diffus"
 
-#: res/cfg-dlg.ui:330
+#: res/cfg-dlg.ui:351
 msgid "Specular"
-msgstr ""
+msgstr "Glanz"
 
-#: res/cfg-dlg.ui:343
+#: res/cfg-dlg.ui:364
 msgid "Specular power"
 msgstr "Glanz potenz"
 
-#: res/cfg-dlg.ui:356
+#: res/cfg-dlg.ui:377
 msgid "Distance"
 msgstr "Entfernung"
 
-#: res/cfg-dlg.ui:457
+#: res/cfg-dlg.ui:478
 msgid "Lighting"
 msgstr "Beleuchtung"
 
-#: res/cfg-dlg.ui:477
+#: res/cfg-dlg.ui:498
 msgid "Legend"
 msgstr "Legende"
 
-#: res/cfg-dlg.ui:529
+#: res/cfg-dlg.ui:522
+msgid "Description"
+msgstr "Beschreibung"
+
+#: res/cfg-dlg.ui:550
 msgid "Transparency"
 msgstr "Transparenz"
 
-#: res/cfg-dlg.ui:556
+#: res/cfg-dlg.ui:577
 msgid "Display"
 msgstr "Anzeige"
 
-#: res/cfg-dlg.ui:569
+#: res/cfg-dlg.ui:590 res/cfg-dlg.ui:779
 msgid "Service"
 msgstr "Service"
 
-#: res/cfg-dlg.ui:582
+#: res/cfg-dlg.ui:603
 msgid "Bounds"
 msgstr "Begrenzung"
 
-#: res/cfg-dlg.ui:670
+#: res/cfg-dlg.ui:691
 msgid "Weather"
 msgstr "Wetter"
 
-#: res/cfg-dlg.ui:689
+#: res/cfg-dlg.ui:710
 msgid "File"
 msgstr "Datei"
 
-#: res/cfg-dlg.ui:710
+#: res/cfg-dlg.ui:731
 msgid "Clear"
 msgstr "Löschen"
 
-#: res/cfg-dlg.ui:738
+#: res/cfg-dlg.ui:759
 msgid "Geo.json"
 msgstr "Geo.json"
+
+#: res/cfg-dlg.ui:802
+msgid "Interval"
+msgstr "Aktualiserung"
+
+#: res/cfg-dlg.ui:826
+msgid "minutes"
+msgstr "Minuten"
+
+#: res/cfg-dlg.ui:839
+msgid "For time"
+msgstr "Anzeige"
+
+#: res/cfg-dlg.ui:852
+msgid "past hours"
+msgstr "vergangne Stunden"
+
+#: res/cfg-dlg.ui:887
+#, fuzzy
+msgid "Magnitude"
+msgstr "Magnitude"
+
+#: res/cfg-dlg.ui:900
+msgid "Richter (some services may not include lower values)"
+msgstr "Richter (einige Dienste bieten ggf. keine kleineren Werte)"
+
+#: res/cfg-dlg.ui:920
+msgid "Geo.events"
+msgstr "Geo.Ereignisse"
 
 #: res/plot-dlg.ui:14
 #, fuzzy
