@@ -5,7 +5,8 @@ A nice desktop clock with
 - moon-phase
 - worldtimes
 - satellite images
-- geo.json display
+- geo.json shape display
+- geo.events display
 
 ![Glglobe](glglobe.png "glglobe")
 
