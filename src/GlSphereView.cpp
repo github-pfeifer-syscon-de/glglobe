@@ -746,7 +746,8 @@ GlSphereView::refresh_weather_service()
 void
 GlSphereView::showMessage(const std::string& msg, Gtk::MessageType msgType)
 {
-    Gtk::MessageDialog dialog(msg, false, msgType, Gtk::BUTTONS_CLOSE);
+    bool markup = msg.find("</a>") != msg.npos;
+    Gtk::MessageDialog dialog(msg, markup, msgType, Gtk::BUTTONS_CLOSE);
     dialog.run();
     dialog.hide();
 }
