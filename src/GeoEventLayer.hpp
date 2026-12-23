@@ -48,6 +48,10 @@ public:
     }
 protected:
     void startQuery();
+    double estimatedSphereDistance(const GeoCoordinate& cord1,
+                    const GeoCoordinate& cord2);
+    static constexpr auto EARTH_RADIUS_M{(6378137.0 + 6356752.3) / 2.0};  // avg eqator+polar
+    static constexpr auto M_TO_KM{1000.0};
 private:
     GlSphereView* m_glSphereView;
     psc::geo::PtrGeoEventsConfig m_eventsConfig;

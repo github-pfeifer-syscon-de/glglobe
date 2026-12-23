@@ -17,11 +17,15 @@
  */
 
 #include <glibmm.h>
+#include <algorithm>
+#include <cmath>
 
-#include "../../../../../usr/include/cairo/cairo.h"
 #include "GeoEventLayer.hpp"
 #include "GlSphereView.hpp"
 #include "SphereGlArea.hpp"
+#include "Config.hpp"
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/trigonometric.hpp>  //radians
 
 GeoEventLayer::GeoEventLayer(GlSphereView* glSphereView)
 : m_glSphereView{glSphereView}
@@ -124,11 +128,11 @@ GeoEventLayer::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFea
     m_glSphereView->getNaviGlArea()->make_current();
     std::set<Glib::ustring> insertCodes;
     if (m_eventsConfig) {   // collect all id's (keys) as a set
-        for (auto& geoFeat : geoFeatures) {
+        std::ranges::for_each(geoFeatures, [&] (const psc::geo::PtrFeature& geoFeat) {
             auto props = geoFeat->getProperties();
             auto code = m_eventsConfig->getId(props);
             insertCodes.insert(code);
-        }
+        });
     }
     // check existing geometries, remove outdated, remove existing from set
     for (auto iter = m_geoFeatureGeoms.begin();  iter != m_geoFeatureGeoms.end();  ) {
@@ -156,7 +160,7 @@ GeoEventLayer::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFea
     }
     auto markContext = m_glSphereView->getMarkContext();
     if (m_eventsConfig) {   // the set contains all id's we need to add
-        for (auto& geoFeat : geoFeatures) {
+        std::ranges::for_each(geoFeatures, [&](const psc::geo::PtrFeature& geoFeat){
             auto props = geoFeat->getProperties();
             auto code = m_eventsConfig->getId(props);
             auto iterCode = insertCodes.find(code);
@@ -182,20 +186,74 @@ GeoEventLayer::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFea
                     std::cout << "Expecting point for geo event " << code << std::endl;
                 }
             }
-        }
+        });
     }
     m_glSphereView->getNaviGlArea()->queue_draw();
 }
+
+double
+GeoEventLayer::estimatedSphereDistance(const GeoCoordinate& cord1,
+                const GeoCoordinate& cord2)
+{
+    // https://en.wikipedia.org/wiki/Geographical_distance
+    // spherical-surface formular phi = lat, lamda = longitude.
+    auto phi1 = glm::radians( cord1.getLatitude());
+    auto lamd1 = glm::radians( cord1.getLongitude());
+    auto phi2 = glm::radians( cord2.getLatitude());
+    auto lamd2 = glm::radians( cord2.getLongitude());
+    auto dx = std::cos(phi2) * std::cos(lamd2) - std::cos(phi1) * std::cos(lamd1);
+    auto dy = std::cos(phi2) * std::sin(lamd2) - std::cos(phi1) * std::sin(lamd1);
+    auto dz = std::sin(phi2) - std::sin(phi1);
+    auto Dt = std::hypot(dx, dy,dz);    // R* was eliminated as it will be divided in the next step
+    auto D= 2.0 * EARTH_RADIUS_M * std::asin(Dt / 2.0);
+    return D;
+}
+
 
 void
 GeoEventLayer::showInfo(const psc::gl::aptrGeom2& selected)
 {
     auto geoFeat = psc::mem::dynamic_pointer_cast<GeoFeatureGeom>(selected);
-    if (geoFeat && m_eventsConfig) {
+    auto config = std::dynamic_pointer_cast<Config>(m_glSphereView->get_config());
+    if (geoFeat && m_eventsConfig && config) {
         if (auto lGeoFeat = geoFeat.lease()) {
+            double selectDegrees = config->getGeoEventsSelectDegrees();
             auto features = lGeoFeat->getFeature();
-            auto info  = m_eventsConfig->getInfo(features->getProperties());
-            m_glSphereView->showMessage(info);
+            auto info = m_eventsConfig->getInfo(features->getProperties());
+            auto geom = features->getGeometry();
+            auto pnt = std::dynamic_pointer_cast<psc::geo::Point>(geom);
+            if (pnt) {
+                auto pos = pnt->getCoordinate();
+                //info += Glib::ustring::sprintf("Pos: %lf %lf\n", , pos.getLatitude()pos.getLongitude());
+                std::ranges::for_each(m_geoFeatureGeoms, [&] (const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbFeat) {
+                    if (geoNeigbFeat != geoFeat) {  // don't add same
+                        if (auto lGeoNeigbFeat = geoNeigbFeat.lease()) {
+                            auto featuresNeigb = lGeoNeigbFeat->getFeature();
+                            auto geomNeigb = featuresNeigb->getGeometry();
+                            auto pntNeigb = std::dynamic_pointer_cast<psc::geo::Point>(geomNeigb);
+                            if (pntNeigb) {
+                                auto posNeigb = pntNeigb->getCoordinate();
+                                auto dist = std::hypot(pos.getLatitude() - posNeigb.getLatitude(),
+                                               pos.getLongitude() - posNeigb.getLongitude());
+                                //std::cout << "Neighb " << posNeigb.getLatitude() << " " << posNeigb.getLongitude()
+                                //          << " dist " << dist << std::endl;
+                                if (dist <= selectDegrees) {
+                                    //info += Glib::ustring::sprintf("Pos: %lf %lf\n", posNeigb.getLongitude(), posNeigb.getLatitude());
+                                    info += Glib::ustring::sprintf("\nDistance: ~%.1lf km\n", estimatedSphereDistance(pos, posNeigb) / M_TO_KM);
+                                    info += m_eventsConfig->getInfo(featuresNeigb->getProperties());
+                                }
+                            }
+                        }
+                    }
+                });
+                m_glSphereView->showMessage(info);
+            }
         }
+    }
+    else {
+        std::cout << "Not able to show info"
+                  << " geoFeature " << reinterpret_cast<void*>(geoFeat.get())
+                  << " eventsConfig " << reinterpret_cast<void*>(m_eventsConfig.get())
+                  << " config " << reinterpret_cast<void*>(config.get()) << std::endl;
     }
 }

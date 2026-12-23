@@ -41,46 +41,37 @@ Config::get_main_config_group()
 int
 Config::getLatitude()
 {
-    int lat{0};
-    if (m_config->has_key(GRP_MAIN, LATITUDE))
-        lat = m_config->get_integer(GRP_MAIN, LATITUDE);
-    return lat;
+    return getInteger(GRP_MAIN, LATITUDE, 0);
 }
 
 void
 Config::setLatitude(int lat)
 {
-    m_config->set_integer(GRP_MAIN, LATITUDE, lat);
+    setInteger(GRP_MAIN, LATITUDE, lat);
 }
 
 int
 Config::getLongitude()
 {
-    int lon{0};
-    if (m_config->has_key(GRP_MAIN, LONGITUDE))
-        lon = m_config->get_integer(GRP_MAIN, LONGITUDE);
-    return lon;
+    return getInteger(GRP_MAIN, LONGITUDE, 0);
 }
 
 void
 Config::setLongitude(int lon)
 {
-    m_config->set_integer(GRP_MAIN, LONGITUDE, lon);
+    setInteger(GRP_MAIN, LONGITUDE, lon);
 }
 
 std::string
 Config::getDayTextureFile()
 {
-    std::string dayTextureFile;
-    if (m_config->has_key(GRP_MAIN, DAYTEX))
-        dayTextureFile = m_config->get_string(GRP_MAIN, DAYTEX);
-    return dayTextureFile;
+    return getString(GRP_MAIN, DAYTEX);
 }
 
 void
 Config::setDayTextureFile(std::string dayTextureFile)
 {
-    m_config->set_string(GRP_MAIN, DAYTEX, dayTextureFile);
+    setString(GRP_MAIN, DAYTEX, dayTextureFile);
 }
 
 Glib::RefPtr<Gio::File>
@@ -103,201 +94,172 @@ Config::setTimezoneDir(const Glib::RefPtr<Gio::File>& tzDir)
 std::string
 Config::getNightTextureFile()
 {
-    std::string nightTextureFile;
-    if (m_config->has_key(GRP_MAIN, NIGHTTEX))
-        nightTextureFile = m_config->get_string(GRP_MAIN, NIGHTTEX);
-    return nightTextureFile;
+    return getString(GRP_MAIN, NIGHTTEX);
 }
 
 void
 Config::setNightTexureFile(std::string nightTextureFile)
 {
-    m_config->set_string(GRP_MAIN, NIGHTTEX, nightTextureFile);
+    setString(GRP_MAIN, NIGHTTEX, nightTextureFile);
 }
-
 
 float
 Config::getAmbient()
 {
-    float ambient{0.67f};
-    if (m_config->has_key(GRP_MAIN, AMBIENT))
-        ambient = static_cast<float>(m_config->get_double(GRP_MAIN, AMBIENT));
-    return ambient;
+    return static_cast<float>(getDouble(GRP_MAIN, AMBIENT, 0.67f));
 }
 
 void
 Config::setAmbient(float ambient)
 {
-    m_config->set_double(GRP_MAIN, AMBIENT, ambient);
+    setDouble(GRP_MAIN, AMBIENT, ambient);
 }
 
 float
 Config::getDiffuse()
 {
-    float diffuse{700.0f};
-    if (m_config->has_key(GRP_MAIN, DIFFUSE))
-        diffuse = static_cast<float>(m_config->get_double(GRP_MAIN, DIFFUSE));
-    return diffuse;
+    return static_cast<float>(getDouble(GRP_MAIN, DIFFUSE, 700.0f));
 }
 
 void
 Config::setDiffuse(float diffuse)
 {
-    m_config->set_double(GRP_MAIN, DIFFUSE, diffuse);
+    setDouble(GRP_MAIN, DIFFUSE, diffuse);
 }
 
 float
 Config::getSpecular()
 {
-    float specular{700.0f};
-    if (m_config->has_key(GRP_MAIN, SPECULAR))
-        specular = static_cast<float>(m_config->get_double(GRP_MAIN, SPECULAR));
-
-    return specular;
+    return static_cast<float>(getDouble(GRP_MAIN, SPECULAR, 700.0f));
 }
 
 void
 Config::setSpecular(float specular)
 {
-    m_config->set_double(GRP_MAIN, SPECULAR, specular);
+    setDouble(GRP_MAIN, SPECULAR, specular);
 }
 
 float
 Config::getTwilight()
 {
-    float twilight{0.08f};
-    if (m_config->has_key(GRP_MAIN, TWILIGHT))
-        twilight = static_cast<float>(m_config->get_double(GRP_MAIN, TWILIGHT));
-    return twilight;
+    return static_cast<float>(getDouble(GRP_MAIN, TWILIGHT, 0.08f));
 }
 
 void
 Config::setTwilight(float twilight)
 {
-    m_config->set_double(GRP_MAIN, TWILIGHT, twilight);
+    setDouble(GRP_MAIN, TWILIGHT, twilight);
 }
 
 float
 Config::getSpecularPower()
 {
-    float specular_power{5.0f};
-    if (m_config->has_key(GRP_MAIN, SPECULAR_POWER))
-        specular_power = static_cast<float>(m_config->get_double(GRP_MAIN, SPECULAR_POWER));
-    return specular_power;
+    return static_cast<float>(getDouble(GRP_MAIN, SPECULAR_POWER, 5.0f));
 }
 
 void
 Config::setSpecularPower(float specular_power)
 {
-    m_config->set_double(GRP_MAIN, SPECULAR_POWER, specular_power);
+    setDouble(GRP_MAIN, SPECULAR_POWER, specular_power);
 }
 
 float
 Config::getDistance()
 {
-    float distance{100.0f};
-    if (m_config->has_key(GRP_MAIN, DISTANCE))
-        distance = static_cast<float>(m_config->get_double(GRP_MAIN, DISTANCE));
-     return distance;
+    return static_cast<float>(getDouble(GRP_MAIN, DISTANCE, 100.0f));
 }
 
 void
 Config::setDistance(float distance)
 {
-    m_config->set_double(GRP_MAIN, DISTANCE, distance);
+    setDouble(GRP_MAIN, DISTANCE, distance);
 }
 
 const std::string
 Config::getTimeFormat()
 {
-    std::string timeFormat{"%c\\n%D"};
-    if (m_config->has_key(GRP_MAIN, TIME_FORMAT))
-        timeFormat = m_config->get_string(GRP_MAIN, TIME_FORMAT);
-    return timeFormat;
+    return getString(GRP_MAIN, TIME_FORMAT, "%c\\n%D");
 }
 
 void
 Config::setTimeFormat(const std::string& timeFormat)
 {
-    m_config->set_string(GRP_MAIN, TIME_FORMAT, timeFormat);
+    setString(GRP_MAIN, TIME_FORMAT, timeFormat);
 }
 
 void
 Config::setGeoJsonFile(const Glib::ustring& geoJsonFile)
 {
-    m_config->set_string(GRP_MAIN, GEO_JSON_FILE, geoJsonFile);
+    setString(GRP_MAIN, GEO_JSON_FILE, geoJsonFile);
 }
 
 
 Glib::ustring
 Config::getGeoJsonFile()
 {
-    Glib::ustring geoJsonFile;
-    if (m_config->has_key(GRP_MAIN, GEO_JSON_FILE))
-        geoJsonFile = m_config->get_string(GRP_MAIN, GEO_JSON_FILE);
-    return geoJsonFile;
+    return getString(GRP_MAIN, GEO_JSON_FILE);
 }
 
 void
 Config::setGeoEventsService(const Glib::ustring& geoEvents)
 {
-    m_config->set_string(GRP_MAIN, GEO_EVENTS_SERVICE, geoEvents);
+    setString(GRP_MAIN, GEO_EVENTS_SERVICE, geoEvents);
 }
 
 Glib::ustring
 Config::getGeoEventsService()
 {
-    Glib::ustring geoEvents;
-    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_SERVICE)) {
-        geoEvents = m_config->get_string(GRP_MAIN, GEO_EVENTS_SERVICE);
-    }
-    return geoEvents;
+    return getString(GRP_MAIN, GEO_EVENTS_SERVICE);
 }
 
 void
 Config::setGeoEventsIntervalSeconds(int seconds)
 {
-    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_INTERVAL, seconds);
+    return setInteger(GRP_MAIN, GEO_EVENTS_INTERVAL, seconds);
 }
 
 int
 Config::getGeoEventsIntervalSeconds()
 {
-    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_INTERVAL)) {
-        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_INTERVAL);
-    }
-    return 300;
+    return getInteger(GRP_MAIN, GEO_EVENTS_INTERVAL, 300);
 }
 
 void
 Config::setGeoEventsPastTimeHours(int hours)
 {
-    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_PAST_TIME, hours);
+    return setInteger(GRP_MAIN, GEO_EVENTS_PAST_TIME, hours);
 }
 
 int
 Config::getGeoEventsPastTimeHours()
 {
-    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_PAST_TIME)) {
-        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_PAST_TIME);
-    }
-    return 12;
+    return getInteger(GRP_MAIN, GEO_EVENTS_PAST_TIME, 12);
 }
 
 void
 Config::setGeoEventsMagnitude(int richter)
 {
-    return m_config->set_integer(GRP_MAIN, GEO_EVENTS_MAGNITUDE, richter);
+    return setInteger(GRP_MAIN, GEO_EVENTS_MAGNITUDE, richter);
 }
 
 int
 Config::getGeoEventsMagnitude()
 {
-    if (m_config->has_key(GRP_MAIN, GEO_EVENTS_MAGNITUDE)) {
-        return m_config->get_integer(GRP_MAIN, GEO_EVENTS_MAGNITUDE);
-    }
-    return 4;
+    return getInteger(GRP_MAIN, GEO_EVENTS_MAGNITUDE,  4);
 }
+
+void
+Config::setGeoEventsSelectDegrees(int degrees)
+{
+    return setInteger(GRP_MAIN, GEO_EVENTS_SELECT_DEGREE, degrees);
+}
+
+int
+Config::getGeoEventsSelectDegrees()
+{
+    return getInteger(GRP_MAIN, GEO_EVENTS_SELECT_DEGREE,  3);
+}
+
 
 Glib::ustring
 Config::getTimerValue()

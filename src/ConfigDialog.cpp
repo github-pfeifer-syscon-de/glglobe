@@ -308,7 +308,14 @@ ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefP
     if (m_spinGeoEventMagnitude != nullptr) {
         m_spinGeoEventMagnitude->set_value(config->getGeoEventsMagnitude());
         m_spinGeoEventMagnitude->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
-
+    }
+    refBuilder->get_widget("spinGeoEventSelect", m_spinGeoEventSelect);
+    if (m_spinGeoEventSelect != nullptr) {
+        m_spinGeoEventSelect->set_value(config->getGeoEventsSelectDegrees());
+        m_spinGeoEventSelect->signal_changed().connect([this] {
+            auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
+            config->setGeoEventsSelectDegrees(m_spinGeoEventSelect->get_value_as_int());
+        });
     }
 }
 

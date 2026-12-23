@@ -93,6 +93,7 @@ private:
     Gtk::SpinButton* m_spinGeoEventsInterval{};
     Gtk::SpinButton* m_spinGeoEventTime{};
     Gtk::SpinButton* m_spinGeoEventMagnitude{};
+    Gtk::SpinButton* m_spinGeoEventSelect{};
 };
 
 class ConfigDialog

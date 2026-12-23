@@ -786,9 +786,9 @@ GlSphereView::julianDate()
     int A = Y / 100;
     int B = A / 4;
     int C = 2 - A + B;
-    double E = std::floor(365.25 * (double)(Y+4716));
-    double F = std::floor(30.6001 * (double)(M+1));
-    double JD = C + D + E + F - 1524.5;
+    auto E = std::floor(365.25 * static_cast<double>(Y+4716));
+    auto F = std::floor(30.6001 *  static_cast<double>(M+1));
+    auto JD = C + D + E + F - 1524.5;
     //double t = (double)(date.get_hour() * 60 + date.get_minute()) / (24.0 * 60.0);
     //JD += t;
     return JD;

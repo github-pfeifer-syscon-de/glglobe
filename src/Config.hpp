@@ -65,6 +65,8 @@ public:
     int getGeoEventsPastTimeHours();
     void setGeoEventsMagnitude(int richter);
     int getGeoEventsMagnitude();
+    int getGeoEventsSelectDegrees();
+    void setGeoEventsSelectDegrees(int degrees);
     Glib::ustring getTimerValue();
     void setTimerValue(const Glib::ustring& timer);
     Glib::ustring getTimeValue();
@@ -92,6 +94,7 @@ protected:
     static constexpr auto GEO_EVENTS_INTERVAL{"geoEventsInterval"};
     static constexpr auto GEO_EVENTS_PAST_TIME{"geoEventsPastTime"};
     static constexpr auto GEO_EVENTS_MAGNITUDE{"geoEventsMagnitude"};
+    static constexpr auto GEO_EVENTS_SELECT_DEGREE{"geoEventsSelectDegrees"};
     static constexpr auto GRP_TIME{"time"};
     static constexpr auto TIMER_VALUE{"timerValue"};
     static constexpr auto TIME_VALUE{"timeValue"};
