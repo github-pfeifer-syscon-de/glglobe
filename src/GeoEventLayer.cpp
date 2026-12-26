@@ -25,8 +25,6 @@
 #include "GlSphereView.hpp"
 #include "SphereGlArea.hpp"
 #include "Config.hpp"
-#define GLM_ENABLE_EXPERIMENTAL
-#include <glm/trigonometric.hpp>  //radians
 
 GeoEventLayer::GeoEventLayer(GlSphereView* glSphereView)
 : m_glSphereView{glSphereView}
@@ -283,25 +281,6 @@ GeoEventLayer::updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFea
     m_glSphereView->getNaviGlArea()->queue_draw();
 }
 
-double
-GeoEventLayer::estimatedSphereDistance(const GeoCoordinate& cord1,
-                const GeoCoordinate& cord2)
-{
-    // https://en.wikipedia.org/wiki/Geographical_distance
-    // spherical-surface formular phi = lat, lamda = longitude.
-    auto phi1 = glm::radians( cord1.getLatitude());
-    auto lamd1 = glm::radians( cord1.getLongitude());
-    auto phi2 = glm::radians( cord2.getLatitude());
-    auto lamd2 = glm::radians( cord2.getLongitude());
-    auto dx = std::cos(phi2) * std::cos(lamd2) - std::cos(phi1) * std::cos(lamd1);
-    auto dy = std::cos(phi2) * std::sin(lamd2) - std::cos(phi1) * std::sin(lamd1);
-    auto dz = std::sin(phi2) - std::sin(phi1);
-    auto Dt = std::hypot(dx, dy,dz);    // R* was eliminated as it will be divided in the next step
-    auto D= 2.0 * EARTH_RADIUS_M * std::asin(Dt / 2.0);
-    return D;
-}
-
-
 void
 GeoEventLayer::showInfo(const psc::gl::aptrGeom2& selected)
 {
@@ -331,7 +310,7 @@ GeoEventLayer::showInfo(const psc::gl::aptrGeom2& selected)
                                 //          << " dist " << dist << std::endl;
                                 if (dist <= selectDegrees) {
                                     //info += Glib::ustring::sprintf("Pos: %lf %lf\n", posNeigb.getLongitude(), posNeigb.getLatitude());
-                                    info += Glib::ustring::sprintf(_("\nDistance: ~%.1lf km\n"), estimatedSphereDistance(pos, posNeigb) / M_TO_KM);
+                                    info += Glib::ustring::sprintf(_("\nDistance: ~%.1lf km\n"), pos.estimatedSphereDistance(posNeigb) / M_TO_KM);
                                     info += m_eventsConfig->getInfo(featuresNeigb->getProperties());
                                 }
                             }

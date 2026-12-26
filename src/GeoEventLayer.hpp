@@ -47,16 +47,14 @@ public:
 
 protected:
     void startQuery();
-    double estimatedSphereDistance(const GeoCoordinate& cord1,
-                    const GeoCoordinate& cord2);
-    void clearListener();
     std::set<Glib::ustring> buildEventIdSet(const std::vector<psc::geo::PtrFeature>& geoFeatures);
     void checkExistingGeom(std::set<Glib::ustring>& insertCodes, bool additional);
     void createAddedGeom(std::set<Glib::ustring>& insertCodes
                         , const std::vector<psc::geo::PtrFeature>& geoFeatures);
-
-    static constexpr auto EARTH_RADIUS_M{(6378137.0 + 6356752.3) / 2.0};  // avg eqator+polar
     static constexpr auto M_TO_KM{1000.0};
+    void clearListener();
+
+
 private:
     GlSphereView* m_glSphereView;
     psc::geo::PtrGeoEventsConfig m_eventsConfig;
