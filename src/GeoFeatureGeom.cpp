@@ -29,6 +29,7 @@
 #include "GlSphereView.hpp"
 #include "TimezoneInfo.hpp"
 
+
 GeoFeatureGeom::StarShape GeoFeatureGeom::m_star;
 
 
@@ -42,6 +43,14 @@ void
 GeoFeatureGeom::setText(const psc::gl::aptrText2& text)
 {
     m_text = text;
+}
+
+
+Glib::DateTime
+GeoFeatureGeom::getDateTime(const psc::geo::PtrGeoEventsConfig& eventsConfig)
+{
+    auto props = m_geoFeat->getProperties();
+    return eventsConfig->getDateTime(props);
 }
 
 void
@@ -134,7 +143,7 @@ GeoFeatureGeom::create(
             });
             auto line = psc::mem::make_active<psc::gl::Geom2>(GL_LINES, markContext);
             s = Position{}; // since this is used as sub geometry, use position relative of mark
-            auto e = v * PIN_LENGTH; // (GlSphereView::EARTH_RADIUS + PIN_LENGTH);
+            auto e = v * PIN_LENGTH;
             if (auto lline = line.lease()) {
                 lline->addLine(s, e, markCol);
                 lline->create_vao();

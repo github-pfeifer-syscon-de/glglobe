@@ -115,6 +115,8 @@ public:
     psc::gl::aptrText2 getText() {
         return m_text;
     }
+    Glib::DateTime getDateTime(const psc::geo::PtrGeoEventsConfig& eventsConfig);
+
 protected:
     // ratio ~0.5 makes it look like winter
     using StarShape = Star<float,12,0.7f>;
