@@ -287,16 +287,18 @@ ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefP
     if (m_comboGeoEvents != nullptr) {
         auto selGeoEvent = config->getGeoEventsService();
         m_comboGeoEvents->append("", "");
-        auto servs = psc::geo::GeoEventsConfig::getServices();
+        auto servs = psc::geo::GeoEventsConfig::getServiceIds();
         for (auto& serv : servs) {
-            m_comboGeoEvents->append(serv->getName(), serv->getName());
+            m_comboGeoEvents->append(serv, serv);
         }
         m_comboGeoEvents->set_active_id(selGeoEvent);
         m_comboGeoEvents->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
     }
     refBuilder->get_widget("spinGeoEventsInterval", m_spinGeoEventsInterval);
     if (m_spinGeoEventsInterval != nullptr) {
-        m_spinGeoEventsInterval->set_value(config->getGeoEventsIntervalSeconds() / SEC2MIN); // display minutes
+        auto secs = std::chrono::seconds{config->getGeoEventsIntervalSeconds()};
+        auto mins = std::chrono::duration_cast<std::chrono::minutes>(secs);
+        m_spinGeoEventsInterval->set_value(mins.count()); // display minutes
         m_spinGeoEventsInterval->signal_changed().connect(sigc::mem_fun(*this, &ConfigGeoEventGrid::geoevent_changed));
     }
     refBuilder->get_widget("spinGeoEventTime", m_spinGeoEventTime);
@@ -317,6 +319,8 @@ ConfigGeoEventGrid::ConfigGeoEventGrid(BaseObjectType* cobject, const Glib::RefP
             config->setGeoEventsSelectDegrees(m_spinGeoEventSelect->get_value_as_int());
         });
     }
+    refBuilder->get_widget("lblGeoEventService", m_lblGeoEventService);
+    refreshServiceInfo();
 }
 
 GlSphereView*
@@ -326,25 +330,38 @@ ConfigGeoEventGrid::getSphereView()
 }
 
 void
+ConfigGeoEventGrid::refreshServiceInfo()
+{
+    Glib::ustring serviceInfo;
+    auto eventsConfig = getSphereView()->getGeoEventLayer()->getGeoEventConfig();
+    if (auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(eventsConfig)) {
+        serviceInfo = "Supports subscription";
+    }
+    m_lblGeoEventService->set_text(serviceInfo);
+}
+
+void
 ConfigGeoEventGrid::geoevent_changed()
 {
     auto config = std::dynamic_pointer_cast<Config>(m_sphereView->get_config());
-    int intervalMinutes = m_spinGeoEventsInterval->get_value_as_int();
     int pastHours = m_spinGeoEventTime->get_value_as_int();
     int magnitude = m_spinGeoEventMagnitude->get_value_as_int();
     auto service = m_comboGeoEvents->get_active_id();
-    bool success = getSphereView()->getGeoEventLayer()->setGeoEvents(
-        service
-        , intervalMinutes * SEC2MIN    // set seconds
-        , pastHours
-        , magnitude);
+    std::chrono::minutes minInterval{m_spinGeoEventsInterval->get_value_as_int()};
+    auto secInterval = std::chrono::duration_cast<std::chrono::seconds>(minInterval);
+    bool success = getSphereView()->getGeoEventLayer()
+        ->setGeoEvents(service
+            , secInterval.count()    // set seconds
+            , pastHours
+            , magnitude);
     if (!success) {
         service = "";
+        m_comboGeoEvents->set_active_id(service);
     }
-    m_comboGeoEvents->set_active_id(service);
     config->setGeoEventsService(service);
     config->setGeoEventsPastTimeHours(pastHours);
     config->setGeoEventsMagnitude(magnitude);
+    refreshServiceInfo();
 }
 
 

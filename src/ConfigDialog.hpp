@@ -87,13 +87,14 @@ public:
 protected:
     GlSphereView* getSphereView();
     void geoevent_changed();
-    static constexpr auto SEC2MIN{60};
+    void refreshServiceInfo();
 private:
     Gtk::ComboBoxText* m_comboGeoEvents{};
     Gtk::SpinButton* m_spinGeoEventsInterval{};
     Gtk::SpinButton* m_spinGeoEventTime{};
     Gtk::SpinButton* m_spinGeoEventMagnitude{};
     Gtk::SpinButton* m_spinGeoEventSelect{};
+    Gtk::Label* m_lblGeoEventService{};
 };
 
 class ConfigDialog

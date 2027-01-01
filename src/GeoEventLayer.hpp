@@ -17,21 +17,18 @@
  */
 #pragma once
 #include <Geom2.hpp>
-#include <sigc++/sigc++.h>
 
 #include "GeoFeatureGeom.hpp"
 
 class GlSphereView;
 
 class GeoEventLayer
-: public psc::geo::GeoEventListener
 {
 public:
     GeoEventLayer(GlSphereView* glSphereView);
     explicit GeoEventLayer(const GeoEventLayer& other) = delete;
     virtual ~GeoEventLayer() = default;
-    void notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& feats) override;
-    void notifyGeoError(psc::geo::EventType eventType, const std::string& error) override;
+    void notifyGeoEvents(psc::geo::EventType eventType, const std::string& error, const std::vector<psc::geo::PtrFeature>& feats);
     bool setGeoEvents(const Glib::ustring& service, int updateSeconds, int pastHours, int minMagnitude);
     void updateGeoFeatGeom(const std::vector<psc::geo::PtrFeature>& geoFeatures, bool additional);
     void checkUpdate();
@@ -44,7 +41,9 @@ public:
         }
     }
     void  notifySubscription(const std::string& error, int status, psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& features);
-
+    psc::geo::PtrGeoEventsConfig getGeoEventConfig() {
+        return m_eventsConfig;
+    }
 protected:
     void startQuery();
     std::set<Glib::ustring> buildEventIdSet(const std::vector<psc::geo::PtrFeature>& geoFeatures);

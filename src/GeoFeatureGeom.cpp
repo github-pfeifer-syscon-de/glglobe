@@ -39,12 +39,16 @@ GeoFeatureGeom::GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeat
 {
 }
 
+GeoFeatureGeom::~GeoFeatureGeom()
+{
+    m_text.resetAll();
+}
+
 void
 GeoFeatureGeom::setText(const psc::gl::aptrText2& text)
 {
     m_text = text;
 }
-
 
 Glib::DateTime
 GeoFeatureGeom::getDateTime(const psc::geo::PtrGeoEventsConfig& eventsConfig)

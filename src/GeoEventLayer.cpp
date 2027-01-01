@@ -32,13 +32,22 @@ GeoEventLayer::GeoEventLayer(GlSphereView* glSphereView)
 }
 
 void
-GeoEventLayer::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& features)
+GeoEventLayer::notifyGeoEvents(psc::geo::EventType eventType, const std::string& error, const std::vector<psc::geo::PtrFeature>& features)
 {
-    m_glSphereView->getLog()->log(psc::log::Level::Info, [&] {
-        return psc::fmt::format("notifyGeoEvents {} got {} ", static_cast<int>(eventType), features.size());
-    });
-    updateGeoFeatGeom(features, false);
     m_queryStarted = false;
+    if (!error.empty()) {
+        psc::log::Log::logAdd(psc::log::Level::Error, [&] {
+            return psc::fmt::format("notifyGeoEvents {} error {} "
+                , static_cast<int>(eventType), error);
+        });
+    }
+    else {
+        psc::log::Log::logAdd(psc::log::Level::Info, [&] {
+            return psc::fmt::format("notifyGeoEvents {} got {} "
+                , static_cast<int>(eventType), features.size());
+        });
+    }
+    updateGeoFeatGeom(features, false);
     if (m_queryDefered) {
         m_queryDefered = false;
         startQuery();
@@ -48,7 +57,7 @@ GeoEventLayer::notifyGeoEvents(psc::geo::EventType eventType, const std::vector<
 void
 GeoEventLayer::notifySubscription(const std::string& error, int status, psc::geo::EventType eventType, const std::vector<psc::geo::PtrFeature>& features)
 {
-    m_glSphereView->getLog()->log(psc::log::Level::Info, [&] {
+    psc::log::Log::logAdd(psc::log::Level::Info, [&] {
         return psc::fmt::format("notifyGeoWebsock error {} status {} type {} got {} ", error, status, static_cast<int>(eventType), features.size());
     });
     if (!features.empty()) {
@@ -59,8 +68,14 @@ GeoEventLayer::notifySubscription(const std::string& error, int status, psc::geo
 void
 GeoEventLayer::checkUpdate()
 {
-    if (m_eventsConfig->isUpdate()) {
-        m_eventsConfig->getEvents();
+    if (m_eventsConfig) {
+        if (m_eventsConfig->isUpdate()) {
+            auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig);
+            if (subscribable && !subscribable->checkEventsSubscribed()) {   // in case we lost our subscription
+                subscribable->subscribe();
+            }
+            startQuery();
+        }
     }
 }
 
@@ -79,32 +94,17 @@ GeoEventLayer::startQuery()
 }
 
 void
-GeoEventLayer::notifyGeoError(psc::geo::EventType eventType, const std::string& error)
-{
-    m_glSphereView->getLog()->log(psc::log::Level::Error, [&] {
-        return psc::fmt::format("request notifyGeoError {} error {}", static_cast<int>(eventType), error);
-    });
-    std::vector<psc::geo::PtrFeature> features;
-    updateGeoFeatGeom(features, false);    // remove display as we encountered an error
-    m_queryStarted = false;
-    if (m_queryDefered) {
-        m_queryDefered = false;
-        startQuery();
-    }
-}
-
-void
 GeoEventLayer::clearListener()
 {
     if (m_connect.connected()) {
         m_connect.disconnect();    // remove possible subscription
     }
-    if (m_eventsConfig) {
-        m_eventsConfig->removeListener(this);
-        m_eventsConfig.reset();
+    if (auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig)) {
+        subscribable->unsubscribe();    // ensure the web connection will close (probably not exactly required, since we switched to a single reference to event-source...)
     }
-    std::vector<psc::geo::PtrFeature> features;     // clear displayed
-    updateGeoFeatGeom(features, false);
+    m_eventsConfig.reset();
+    std::vector<psc::geo::PtrFeature> features;
+    updateGeoFeatGeom(features, false); // clear displayed
 }
 
 bool
@@ -119,28 +119,25 @@ GeoEventLayer::setGeoEvents(const Glib::ustring& service
     }
     else if (!m_eventsConfig || m_eventsConfig->getName() != service) {
         clearListener();
-        auto servs = psc::geo::GeoEventsConfig::getServices();
-        for (auto& serv : servs) {
-            if (serv->getName() == service) {
-                m_eventsConfig = serv;
-                m_eventsConfig->addListener(this);
-                auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig);
-                if (subscribable) {                  // use subscription if possible
-                    if (!m_connect.connected()) {    // if already subscribed don't repeat
-                        m_connect = subscribable->signal_subscribe().connect(
-                                sigc::mem_fun(*this, &GeoEventLayer::notifySubscription));
-                        subscribable->subscribe();
-                    }
-                }
-                query = true;
-                break;
+        auto serv = psc::geo::GeoEventsConfig::createService(service);
+        if (serv) {
+            m_eventsConfig = serv;
+            m_eventsConfig->signal_events_notification().connect(
+                sigc::mem_fun(*this, &GeoEventLayer::notifyGeoEvents));
+            if (auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig)) {                  // use subscription if possible
+                m_connect = subscribable->signal_subscribe().connect(
+                        sigc::mem_fun(*this, &GeoEventLayer::notifySubscription));
+                subscribable->subscribe();
             }
+            query = true;
+        }
+        else {
+            std::cout << "GeoEventLayer::setGeoEvents " << service << " no service created!" << std::endl;
         }
     }
     if (m_eventsConfig) {
-        auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig);
-        if (subscribable) {
-            std::chrono::hours hourUpd(1);      // if subscription is use, keep updating every hour
+        if (auto subscribable = std::dynamic_pointer_cast<psc::geo::SubscribeEvents>(m_eventsConfig)) {
+            std::chrono::hours hourUpd{1};      // if subscription is used, keep updating every hour
             m_eventsConfig->setUpdateInterval(hourUpd);
         }
         else {
@@ -178,11 +175,11 @@ GeoEventLayer::buildEventIdSet(const std::vector<psc::geo::PtrFeature>& geoFeatu
     return insertCodes;
 }
 
-// check existing geometries, remove outdated, remove existing from set
+// check existing, remove outdated geometries, remove existing from set
 void
 GeoEventLayer::checkExistingGeom(std::set<Glib::ustring>& insertCodes, bool additional)
 {
-    Glib::DateTime queryLimit;
+    //Glib::DateTime queryLimit;
     //if (m_eventsConfig) {
     //    queryLimit = m_eventsConfig->getQueryTimeLimit();
     //}
@@ -191,30 +188,25 @@ GeoEventLayer::checkExistingGeom(std::set<Glib::ustring>& insertCodes, bool addi
         if (auto lFeatGeom = featGeom.lease()) {
             auto featName = lFeatGeom->getName();
             auto iterCode = insertCodes.find(featName);
-            if (!additional) {  // don't remove if processing additional
-                bool outdated{};    // prefere requerying to remove outdated
-                //if (queryLimit && m_eventsConfig) { // in case of subscritpion expire outdated
+            if (!additional) {  // if processing full set remove missing
+                //bool outdated{};    // prefere requerying to remove outdated
+                //if (queryLimit && m_eventsConfig) { // in case of subscritpion expire outdated -> prefere once in while reading full set
                 //    auto dt = lFeatGeom->getDateTime(m_eventsConfig);
                 //    outdated = dt.compare(queryLimit) < 0;
                 //}
-                if (iterCode == insertCodes.end()
-                 || outdated) {
+                if (iterCode == insertCodes.end()) {
                     //std::cout << "remove geo feat " << featName << std::endl;
-                    auto text = lFeatGeom->getText();
-                    text.resetAll();
                     featGeom.resetAll();
                     iter = m_geoFeatureGeoms.erase(iter);
                  }
                  else {
                     // lFeatGeom->setProperties(); consider updating properties in case sth. changed
-                    insertCodes.erase(iterCode);    // remove matching entry
+                    insertCodes.erase(iterCode);    // remove matching entry so only those to add remain
                     ++iter;
                  }
             }
             else {          // in case of additional remove existing, as we expect updates for this case
                 if (iterCode != insertCodes.end()) {
-                    auto text = lFeatGeom->getText();
-                    text.resetAll();
                     featGeom.resetAll();
                     iter = m_geoFeatureGeoms.erase(iter);
                 }
@@ -231,11 +223,12 @@ GeoEventLayer::checkExistingGeom(std::set<Glib::ustring>& insertCodes, bool addi
     }
 }
 
+// insertCodes the set contains all id's we need to add
 void
 GeoEventLayer::createAddedGeom(std::set<Glib::ustring>& insertCodes
         , const std::vector<psc::geo::PtrFeature>& geoFeatures)
 {
-    if (m_eventsConfig) {   // insertCodes the set contains all id's we need to add
+    if (m_eventsConfig) {
         auto markContext = m_glSphereView->getMarkContext();
         std::ranges::for_each(geoFeatures, [&](const psc::geo::PtrFeature& geoFeat){
             auto props = geoFeat->getProperties();
@@ -296,25 +289,51 @@ GeoEventLayer::showInfo(const psc::gl::aptrGeom2& selected)
             if (pnt) {
                 auto pos = pnt->getCoordinate();
                 //info += Glib::ustring::sprintf("Pos: %lf %lf\n", , pos.getLatitude()pos.getLongitude());
-                std::ranges::for_each(m_geoFeatureGeoms, [&] (const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbFeat) {
-                    if (geoNeigbFeat != geoFeat) {  // don't add same
-                        if (auto lGeoNeigbFeat = geoNeigbFeat.lease()) {
-                            auto featuresNeigb = lGeoNeigbFeat->getFeature();
-                            auto geomNeigb = featuresNeigb->getGeometry();
-                            auto pntNeigb = std::dynamic_pointer_cast<psc::geo::Point>(geomNeigb);
-                            if (pntNeigb) {
-                                auto posNeigb = pntNeigb->getCoordinate();
-                                auto dist = std::hypot(pos.getLatitude() - posNeigb.getLatitude(),
-                                               pos.getLongitude() - posNeigb.getLongitude());
-                                //std::cout << "Neighb " << posNeigb.getLatitude() << " " << posNeigb.getLongitude()
-                                //          << " dist " << dist << std::endl;
-                                if (dist <= selectDegrees) {
-                                    //info += Glib::ustring::sprintf("Pos: %lf %lf\n", posNeigb.getLongitude(), posNeigb.getLatitude());
-                                    info += Glib::ustring::sprintf(_("\nDistance: ~%.1lf km\n"), pos.estimatedSphereDistance(posNeigb) / M_TO_KM);
-                                    info += m_eventsConfig->getInfo(featuresNeigb->getProperties());
+                std::vector<psc::mem::active_ptr<GeoFeatureGeom>> additionalGeoms;
+                additionalGeoms.reserve(16);
+                std::ranges::copy_if(m_geoFeatureGeoms, std::back_inserter(additionalGeoms)
+                    ,[&] (const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbFeat) {
+                        bool ret{};
+                        if (geoNeigbFeat != geoFeat) {  // don't add same
+                            if (auto lGeoNeigbFeat = geoNeigbFeat.lease()) {
+                                auto featuresNeigb = lGeoNeigbFeat->getFeature();
+                                auto geomNeigb = featuresNeigb->getGeometry();
+                                auto pntNeigb = std::dynamic_pointer_cast<psc::geo::Point>(geomNeigb);
+                                if (pntNeigb) {
+                                    auto posNeigb = pntNeigb->getCoordinate();
+                                    auto dist = std::hypot(pos.getLatitude() - posNeigb.getLatitude(),
+                                                   pos.getLongitude() - posNeigb.getLongitude());
+                                    //std::cout << "Neighb " << posNeigb.getLatitude() << " " << posNeigb.getLongitude()
+                                    //          << " dist " << dist << std::endl;
+                                    if (dist <= selectDegrees) {
+                                        double distM = pos.estimatedSphereDistance(posNeigb);
+                                        lGeoNeigbFeat->setDistance(distM);
+                                        ret = true;
+                                    }
                                 }
                             }
                         }
+                        return ret;
+                });
+                // sort neighbours from closest
+                // sort neighbours from closest
+                std::ranges::sort(additionalGeoms, [](
+                      const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbA
+                    , const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbB)->bool {
+                        auto lGeoNeigbA = geoNeigbA.lease();
+                        auto lGeoNeigbB = geoNeigbB.lease();
+                        if (lGeoNeigbA && lGeoNeigbB) {
+                            return lGeoNeigbA->getDistance() < lGeoNeigbB->getDistance();
+                        }
+                        return false;
+                });
+                info.reserve(256 * additionalGeoms.size());
+                std::ranges::for_each(additionalGeoms, [&] (const psc::mem::active_ptr<GeoFeatureGeom>& geoNeigbFeat) {
+                    //info += Glib::ustring::sprintf("Pos: %lf %lf\n", posNeigb.getLongitude(), posNeigb.getLatitude());
+                    if (auto lGeoNeigbFeat = geoNeigbFeat.lease()) {
+                        auto features = lGeoFeat->getFeature();
+                        info += Glib::ustring::sprintf(_("\nDistance: ~%.1lf km\n"), lGeoNeigbFeat->getDistance() / M_TO_KM);
+                        info += m_eventsConfig->getInfo(features->getProperties());
                     }
                 });
                 m_glSphereView->showMessage(info);

@@ -94,7 +94,7 @@ class GeoFeatureGeom
 public:
     GeoFeatureGeom(MarkContext *markContext, const psc::geo::PtrFeature& geoFeat);
     explicit GeoFeatureGeom(const GeoFeatureGeom& other) = delete;
-    virtual ~GeoFeatureGeom() = default;
+    virtual ~GeoFeatureGeom();
 
     static constexpr auto EVENT_MARK_RADIUS{1.0};
     static constexpr auto MAG_SIZE_FACTOR{5.0f};    // 5+ will be red, and a diameter of one lon/lat
@@ -116,11 +116,17 @@ public:
         return m_text;
     }
     Glib::DateTime getDateTime(const psc::geo::PtrGeoEventsConfig& eventsConfig);
-
+    double getDistance() {
+        return m_distance;
+    }
+    void setDistance(double distance) {
+        m_distance = distance;
+    }
 protected:
     // ratio ~0.5 makes it look like winter
     using StarShape = Star<float,12,0.7f>;
     static StarShape m_star;   // with c++26 this may be constexprionable
+    double m_distance{};
 private:
     psc::gl::aptrText2 m_text;
     psc::geo::PtrFeature m_geoFeat;

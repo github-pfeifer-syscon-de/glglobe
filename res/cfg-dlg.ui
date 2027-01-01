@@ -856,7 +856,7 @@
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
                     <property name="xpad">10</property>
-                    <property name="label" translatable="yes">past hours</property>
+                    <property name="label" translatable="yes">past hours (some services may not include earlier values)</property>
                     <property name="xalign">0</property>
                   </object>
                   <packing>
@@ -904,7 +904,7 @@
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
                     <property name="xpad">10</property>
-                    <property name="label" translatable="yes">Richter (some services may not include lower values)</property>
+                    <property name="label" translatable="yes">Richter </property>
                     <property name="xalign">0</property>
                   </object>
                   <packing>
@@ -950,7 +950,18 @@
                   </packing>
                 </child>
                 <child>
-                  <placeholder/>
+                  <object class="GtkLabel" id="lblGeoEventService">
+                    <property name="visible">True</property>
+                    <property name="can-focus">False</property>
+                    <property name="xpad">10</property>
+                    <property name="label" translatable="yes">
+</property>
+                    <property name="xalign">0</property>
+                  </object>
+                  <packing>
+                    <property name="left-attach">2</property>
+                    <property name="top-attach">0</property>
+                  </packing>
                 </child>
               </object>
               <packing>
